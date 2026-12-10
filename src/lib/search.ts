@@ -10,7 +10,7 @@ export const normalize = (s: string) =>
 
 const num = (s: string) => (/^\d+$/.test(s) ? parseInt(s, 10) : NaN);
 
-/** Busca por nombre ("pika", "mew ex") o número ("23", "023/128", "01/30", "R"). */
+/** Busca por nombre ("pika", "mew ex") o número ("23", "023/128", "01/30", "R", "MEP 104"). */
 export function searchCards(cards: Card[], query: string, limit = 12): Card[] {
   const q = normalize(query);
   if (!q) return [];
@@ -18,13 +18,18 @@ export function searchCards(cards: Card[], query: string, limit = 12): Card[] {
 
   const frac = q.match(/^(\d+)\s*\/\s*(\d+)$/);
   const single = num(q);
+  const mep = q.match(/^mep\s*(\d+)$/);
 
   for (const card of cards) {
     let score = 0;
     const printed = card.printedNumber.split('/');
     const alt = card.altNumber?.match(/^(\d+)\/(\d+)$/);
 
-    if (frac) {
+    if (mep) {
+      if (card.section === 'promo' && num(card.number) === parseInt(mep[1], 10)) score = 100;
+    } else if (/^promos?$/.test(q)) {
+      if (card.section === 'promo') score = 40;
+    } else if (frac) {
       const [a, b] = [parseInt(frac[1]), parseInt(frac[2])];
       if (num(printed[0]) === a && num(printed[1] ?? '') === b) score = 100;
       else if (alt && parseInt(alt[1]) === a && parseInt(alt[2]) === b) score = 95;

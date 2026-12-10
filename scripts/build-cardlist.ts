@@ -1,5 +1,6 @@
 /**
- * Genera src/data/cards.json con las 199 cartas del binder "30th Celebration".
+ * Genera src/data/cards.json con las 216 cartas del binder "30th Celebration"
+ * (199 del set + 17 promos MEP 094–110 con el sello de los 30 años).
  *
  * Fuentes, en orden (por carta: se queda con la primera que la tenga):
  *   a) Pokémon TCG API v2  (api.pokemontcg.io)   → images.small / images.large
@@ -9,6 +10,9 @@
  *
  * TCGdex además aporta el orden oficial 01/30–30/30 de la Classic Collection
  * (la Pokémon TCG API la numera con el número de la carta original).
+ *
+ * Promos (MEP Black Star Promos 094–110): datos de TCGdex (set "mep") e imagen de
+ * images.scrydex.com/pokemon/mep-N, verificada carta por carta.
  *
  * Uso:  npm run cards          (opcional: POKEMONTCG_API_KEY en .env)
  */
@@ -69,7 +73,7 @@ const norm = (s: string) =>
     .replace(/lv\.?x/g, '')
     .replace(/[^a-z0-9]/g, '');
 
-// ---------- esqueleto del binder: 199 bolsillos esperados ----------
+// ---------- esqueleto del binder: 216 bolsillos esperados ----------
 interface Slot {
   key: string; // clave interna de búsqueda: "n:23", "l:R", "c:1", "e:Fire"
   card: Card;
@@ -86,6 +90,18 @@ const CLASSIC_ORDER_FALLBACK = [
   'Darkrai & Cresselia LEGEND', 'N', 'Palkia', 'M Gardevoir EX', 'Shining Celebi', 'Scizor ex',
   'Mew VMAX', 'Arceus VSTAR', 'Zacian V', 'Lugia', 'Magikarp',
 ];
+
+// Promos MEP con el sello de los 30 años (respaldo si TCGdex no responde): número → [nombre, tipo].
+const PROMO_FALLBACK: Record<number, [string, string]> = {
+  94: ['Alolan Exeggutor', 'Grass'], 95: ['Lucario', 'Fighting'], 96: ['Moltres', 'Fire'],
+  97: ['Articuno', 'Water'], 98: ['Zapdos', 'Lightning'], 99: ['Greninja ex', 'Water'],
+  100: ['Sylveon ex', 'Psychic'], 101: ['Nidorina', 'Darkness'], 102: ['Victini', 'Fire'],
+  103: ['Zeraora', 'Lightning'], 104: ['Mewtwo', 'Psychic'], 105: ['Mew', 'Psychic'],
+  106: ['Ditto', 'Colorless'], 107: ['Pikachu ex', 'Lightning'], 108: ['Espeon ex', 'Psychic'],
+  109: ['Pikachu ex', 'Lightning'], 110: ['Umbreon ex', 'Darkness'],
+};
+const PROMO_FIRST = 94;
+const PROMO_LAST = 110;
 
 function blank(partial: Partial<Card> & Pick<Card, 'id' | 'number' | 'printedNumber' | 'section'>): Card {
   return {
@@ -142,6 +158,22 @@ for (const t of ENERGY_TYPES) {
       name: `Basic ${t} Energy`,
       type: t,
       rarity: 'Energía básica foil',
+    }),
+  });
+}
+for (let n = PROMO_FIRST; n <= PROMO_LAST; n++) {
+  const [name, type] = PROMO_FALLBACK[n] ?? ['', 'Colorless'];
+  slots.push({
+    key: `p:${n}`,
+    filled: false,
+    card: blank({
+      id: `promo-${pad(n)}`,
+      number: pad(n),
+      printedNumber: `MEP ${pad(n)}`,
+      section: 'promo',
+      name,
+      type,
+      rarity: 'Promo',
     }),
   });
 }
@@ -204,12 +236,15 @@ interface TdxCard { id: string; localId: string; name: string; image?: string; r
 
 let tdxMain: TdxSet | null = null;
 let tdxClassic: TdxSet | null = null;
+let tdxPromo: TdxSet | null = null;
 try {
   const sets = await getJson<TdxSetBrief[]>(`${TCGDEX}/sets`);
   const main = sets.find((s) => s.name === '30th Celebration');
   const classic = sets.find((s) => /30th/i.test(s.name) && /classic/i.test(s.name));
   if (main) tdxMain = await getJson<TdxSet>(`${TCGDEX}/sets/${main.id}`);
   if (classic) tdxClassic = await getJson<TdxSet>(`${TCGDEX}/sets/${classic.id}`);
+  const promo = sets.find((s) => s.id === 'mep' || /^MEP Black Star Promos$/i.test(s.name));
+  if (promo) tdxPromo = await getJson<TdxSet>(`${TCGDEX}/sets/${promo.id}`);
   if (tdxClassic?.cards.length === 30) {
     classicOrder = [...tdxClassic.cards].sort((a, b) => parseInt(a.localId) - parseInt(b.localId)).map((c) => c.name);
     classicOrderSource = `TCGdex (${tdxClassic.id})`;
@@ -335,6 +370,28 @@ async function tdxFill(set: TdxSet | null, keyFor: (c: TdxCardBrief) => string |
 if (missingImage().length) {
   await tdxFill(tdxMain, (c) => mainKey(c.localId));
   await tdxFill(tdxClassic, (c) => (/^\d+$/.test(c.localId) ? `c:${parseInt(c.localId)}` : null));
+  await tdxFill(tdxPromo, (c) => {
+    const n = /^\d+$/.test(c.localId) ? parseInt(c.localId, 10) : NaN;
+    return n >= PROMO_FIRST && n <= PROMO_LAST ? `p:${n}` : null;
+  });
+}
+
+// ---------- promos: imagen de images.scrydex.com (mismo host que usa la Pokémon TCG API) ----------
+{
+  const pending = missingImage().filter((s) => s.card.section === 'promo');
+  const results = await Promise.all(
+    pending.map(async (s) => {
+      const n = parseInt(s.card.number, 10);
+      const small = `https://images.scrydex.com/pokemon/mep-${n}/small`;
+      return { s, n, ok: await isImage(small) };
+    }),
+  );
+  for (const { s, n, ok } of results) {
+    if (!ok) continue;
+    setImage(s.key, `https://images.scrydex.com/pokemon/mep-${n}/small`, `https://images.scrydex.com/pokemon/mep-${n}/large`, 'pattern');
+    if (!s.card.sourceId) s.card.sourceId = `mep-${pad(n)}`;
+    bump('scrydex (promos)', 'promo');
+  }
 }
 
 // ---------- c) patrón de URL images.pokemoncard.io ----------
@@ -348,6 +405,7 @@ if (missingImage().length) {
   console.log(`Patrón pokemoncard.io: ${ok}/${samples.length} URLs de prueba devolvieron una imagen`);
   if (ok >= 3) {
     for (const s of missingImage()) {
+      if (s.card.section === 'promo') continue;
       const n = s.card.section === 'classic' ? String(parseInt(s.card.number)) : s.card.number.replace(/^0+/, '');
       const url = s.card.section === 'classic' ? PATTERN.classic(n) : PATTERN.main(n);
       setImage(s.key, url, url, 'pattern');
@@ -373,6 +431,7 @@ const SECTION_LABEL: Record<Section, string> = {
   mew: 'Mew RGB',
   classic: 'Classic Collection',
   energy: 'Energías básicas foil',
+  promo: 'Promos 30 aniversario (MEP)',
 };
 const rows = (Object.keys(SECTION_LABEL) as Section[]).map((sec) => {
   const cs = slots.filter((s) => s.card.section === sec).map((s) => s.card);

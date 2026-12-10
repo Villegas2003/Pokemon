@@ -43,7 +43,7 @@ export function CardModal({ card, owned, location, onClose, onToggle, onNav }: P
   }, [onClose, onNav]);
 
   const t = typeInfo(card.type);
-  const holo = card.section !== 'energy' && HOLO.test(card.rarity) && card.rarity !== 'Common';
+  const holo = card.section === 'promo' || (card.section !== 'energy' && HOLO.test(card.rarity) && card.rarity !== 'Common');
   const showImg = card.imageSmall && !(smallFailed && (largeFailed || !card.imageLarge));
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {

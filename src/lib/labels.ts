@@ -1,6 +1,6 @@
 import type { Section } from '../types';
 
-export const SECTIONS: Section[] = ['pikachu', 'main', 'secret', 'mew', 'classic', 'energy'];
+export const SECTIONS: Section[] = ['pikachu', 'main', 'secret', 'mew', 'classic', 'energy', 'promo'];
 
 export const SECTION_LABEL: Record<Section, string> = {
   main: 'Set principal',
@@ -9,6 +9,7 @@ export const SECTION_LABEL: Record<Section, string> = {
   mew: 'Mew RGB rare',
   classic: 'Classic Collection',
   energy: 'Energías básicas foil',
+  promo: 'Promos 30 aniversario',
 };
 
 export const SECTION_HINT: Record<Section, string> = {
@@ -18,6 +19,7 @@ export const SECTION_HINT: Record<Section, string> = {
   mew: 'R · G · B',
   classic: '01/30–30/30',
   energy: '8 tipos',
+  promo: 'MEP 094–110 · Black Star Promos',
 };
 
 interface TypeInfo {

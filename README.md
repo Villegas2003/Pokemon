@@ -1,7 +1,7 @@
 # Binder 30th Celebration
 
 App web local para ordenar el binder de Pokémon TCG **30th Celebration** (inglés, 16/09/2026):
-199 bolsillos con la imagen real de cada carta, progreso, faltantes y respaldo.
+216 bolsillos (199 del set + 17 promos) con la imagen real de cada carta, progreso, faltantes y respaldo.
 
 ## Correr
 
@@ -20,7 +20,7 @@ y abrí en el celular la dirección `Network:` que muestra la terminal (p. ej. `
 Por esa vía (http sin localhost) el navegador no activa el service worker, pero igual guarda
 las imágenes en su caché normal (el servidor las marca como cacheables por 1 año).
 
-## Orden del binder (199)
+## Orden del binder (216)
 
 | Sección | Cartas | Notas |
 |---|---|---|
@@ -30,6 +30,7 @@ las imágenes en su caché normal (el servidor las marca como cacheables por 1 a
 | Mew RGB rare | R, G, B | |
 | Classic Collection | 01/30–30/30 | orden oficial de TCGdex; se muestra también el número original |
 | Energías básicas foil | 8 | **placeholder**: no figuran en ninguna API pública |
+| Promos 30 aniversario | MEP 094–110 (17) | Black Star Promos con el sello de los 30 años (incluye 104 Mewtwo y 105 Mew) |
 
 ## Datos de las cartas
 
@@ -46,10 +47,13 @@ El script `scripts/build-cardlist.ts` prueba, por carta, en este orden:
 3. **Patrón de URL** `images.pokemoncard.io/images/me55/me55-{n}.png`: sólo se usa si 3 de 4 URLs de prueba devuelven una imagen (hoy responde con un desafío de Cloudflare, así que queda descartado).
 4. **Placeholder** con número, nombre y color del tipo.
 
+Las promos (MEP 094–110) no están en la Pokémon TCG API: el nombre y el tipo salen de TCGdex (set `mep`)
+y la imagen de `images.scrydex.com/pokemon/mep-{n}`, verificada carta por carta.
+
 Clave opcional de la Pokémon TCG API: copiá `.env.example` a `.env` y completá `POKEMONTCG_API_KEY`.
 La API a veces devuelve HTTP 500: el script reintenta y, si falla, usa TCGdex.
 
-Los ids guardados (`30c-023`, `30cc-01`, `energy-fire`…) no dependen de la fuente, así que regenerar no borra tu progreso.
+Los ids guardados (`30c-023`, `30cc-01`, `energy-fire`, `promo-104`…) no dependen de la fuente, así que regenerar no borra tu progreso.
 
 ## Uso
 
@@ -57,7 +61,7 @@ Los ids guardados (`30c-023`, `30cc-01`, `energy-fire`…) no dependen de la fue
 - **Mantener apretado** o la **lupa** 🔍: ver la carta grande (←/→ para recorrer).
 - **✓ Página**: marca la página completa (si ya está completa, la desmarca).
 - **↶ / Ctrl+Z**: deshacer (últimos 50 cambios).
-- **Buscador** (o `/`): nombre (`pikachu`, `mew ex`) o número (`25`, `023/128`, `01/30`, `R`); salta a la página y resalta la carta.
+- **Buscador** (o `/`): nombre (`pikachu`, `mew ex`) o número (`25`, `023/128`, `01/30`, `R`, `MEP 104`); salta a la página y resalta la carta.
 - **←/→**, PageUp/PageDown, Inicio/Fin, flechas ‹ › o deslizar: cambiar de página.
 - **Progreso**: avance total y por sección, lista de faltantes (con *Copiar lista*), bolsillos por página (4, 9, 12, 16), tema, precarga de imágenes y respaldo JSON.
 
