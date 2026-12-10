@@ -24,7 +24,8 @@ las imágenes en su caché normal (el servidor las marca como cacheables por 1 a
 
 | Sección | Cartas | Notas |
 |---|---|---|
-| Set principal | 001–128 (98 + 30 Pikachu rare) | Pikachu rare = 023–052, también numeradas 01/30–30/30 |
+| Pikachu rare | 023–052 (30) | van primero en el binder; numeradas también 01/30–30/30 |
+| Set principal | 001–022 y 053–128 (98) | |
 | Secretas | 129–158 | IR, SIR y Futuristic Rare (157 Mewtwo ex, 158 Mew ex) |
 | Mew RGB rare | R, G, B | |
 | Classic Collection | 01/30–30/30 | orden oficial de TCGdex; se muestra también el número original |

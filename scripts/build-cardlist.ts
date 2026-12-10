@@ -145,6 +145,8 @@ for (const t of ENERGY_TYPES) {
     }),
   });
 }
+// Orden del binder: primero las 30 Pikachu rare (023–052), después el resto en su orden.
+slots.sort((a, b) => Number(b.card.section === 'pikachu') - Number(a.card.section === 'pikachu'));
 slots.forEach((s, i) => (s.card.order = i));
 const byKey = new Map(slots.map((s) => [s.key, s]));
 

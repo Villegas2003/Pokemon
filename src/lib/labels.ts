@@ -1,6 +1,6 @@
 import type { Section } from '../types';
 
-export const SECTIONS: Section[] = ['main', 'pikachu', 'secret', 'mew', 'classic', 'energy'];
+export const SECTIONS: Section[] = ['pikachu', 'main', 'secret', 'mew', 'classic', 'energy'];
 
 export const SECTION_LABEL: Record<Section, string> = {
   main: 'Set principal',
