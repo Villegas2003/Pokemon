@@ -1,6 +1,7 @@
 import { memo, useRef, useState } from 'react';
 import type { Card } from '../types';
 import { typeInfo } from '../lib/labels';
+import { IconCheck, IconZoom } from './Icons';
 
 export function CardPlaceholder({ card }: { card: Card }) {
   const t = typeInfo(card.type);
@@ -115,14 +116,11 @@ export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, o
           onZoom(card);
         }}
       >
-        <svg viewBox="0 0 24 24" aria-hidden>
-          <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" strokeWidth="2.6" />
-          <path d="M15 15l5 5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-        </svg>
+        <IconZoom />
       </button>
       {owned && (
         <span className="check" aria-hidden>
-          ✓
+          <IconCheck />
         </span>
       )}
     </div>

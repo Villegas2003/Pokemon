@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Card, Section } from '../types';
+import { IconClose, IconCopy, IconDownload, IconTrash, IconUpload } from './Icons';
 import { POCKET_OPTIONS, SECTION_HINT, SECTION_LABEL, SECTIONS, type PocketOption } from '../lib/labels';
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -63,9 +64,17 @@ export function Panel(p: Props) {
     <div className="panel-backdrop" onClick={p.onClose} role="presentation">
       <aside className="panel" role="dialog" aria-label="Progreso y ajustes" onClick={(e) => e.stopPropagation()}>
         <header className="panel-head">
-          <h2>Progreso</h2>
+          <div>
+            <span className="panel-kicker">Tu colección</span>
+            <h2>
+              {Math.round((totalOwned / total) * 100)}%<small> completo</small>
+            </h2>
+            <span className="panel-sub">
+              {totalOwned} de {total} cartas · faltan {total - totalOwned}
+            </span>
+          </div>
           <button type="button" className="icon-btn" onClick={p.onClose} aria-label="Cerrar panel">
-            ×
+            <IconClose />
           </button>
         </header>
 
@@ -80,7 +89,7 @@ export function Panel(p: Props) {
           <div className="sec-title">
             <h3>Faltantes ({missing.length})</h3>
             <button type="button" className="btn small accent" onClick={() => p.onCopy(missingText(p.cards, p.owned))}>
-              Copiar lista
+              <IconCopy width={16} height={16} /> Copiar lista
             </button>
           </div>
           {missing.length === 0 ? (
@@ -154,13 +163,13 @@ export function Panel(p: Props) {
           <p className="muted small">El progreso se guarda solo en este navegador. Exportá un JSON para pasarlo a otro dispositivo.</p>
           <div className="row">
             <button type="button" className="btn small" onClick={p.onExport}>
-              Exportar JSON
+              <IconDownload width={16} height={16} /> Exportar JSON
             </button>
             <button type="button" className="btn small" onClick={() => fileRef.current?.click()}>
-              Importar JSON
+              <IconUpload width={16} height={16} /> Importar JSON
             </button>
             <button type="button" className="btn small danger" onClick={p.onReset}>
-              Borrar todo
+              <IconTrash width={16} height={16} /> Borrar todo
             </button>
             <input
               ref={fileRef}

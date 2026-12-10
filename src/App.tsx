@@ -5,6 +5,7 @@ import { Binder, buildViews, viewOfPage, type BinderHandle } from './components/
 import { CardModal } from './components/CardModal';
 import { Panel, type Theme } from './components/Panel';
 import { SearchBox } from './components/SearchBox';
+import { IconChart, IconGrid, IconMoon, IconSun, IconUndo, IconChevronLeft, IconChevronRight, PokeBall } from './components/Icons';
 import { usePersisted, useMediaQuery } from './lib/hooks';
 import { gridOf, pageLabel, POCKET_OPTIONS, SECTIONS, type PocketOption } from './lib/labels';
 
@@ -36,7 +37,7 @@ export default function App() {
   const dark = theme === 'dark' || (theme === 'auto' && prefersDark);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#4a1010' : '#c8202a');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141518' : '#f4f2ee');
   }, [dark]);
 
   // ---- toast ----
@@ -104,8 +105,9 @@ export default function App() {
   const views = useMemo(() => buildViews(pages.length, double), [pages.length, double]);
 
   // La vista actual se recuerda como "primera carta visible" para sobrevivir a cambios de bolsillos/modo.
-  const [anchorOrder, setAnchorOrder] = usePersisted<number>('binder30:anchor', 0, (v): v is number => typeof v === 'number');
+  const [anchorOrder, setAnchorOrder] = usePersisted<number>('binder30:anchor', -1, (v): v is number => typeof v === 'number');
   const view = useMemo(() => {
+    if (anchorOrder < 0) return 0;
     const pageIdx = Math.min(pages.length - 1, Math.floor(anchorOrder / pockets));
     return Math.min(views.length - 1, viewOfPage(pageIdx, double));
   }, [anchorOrder, pockets, pages.length, views.length, double]);
@@ -113,15 +115,16 @@ export default function App() {
   const firstOrderOfView = useCallback(
     (v: number) => {
       const item = views[v]?.find((i) => i.kind === 'page');
-      return item && item.kind === 'page' ? item.index * pockets : v === 0 ? 0 : CARDS.length - 1;
+      if (v === 0) return -1;
+      return item && item.kind === 'page' ? item.index * pockets : CARDS.length - 1;
     },
     [views, pockets],
   );
   const onViewChange = useCallback((v: number) => setAnchorOrder(firstOrderOfView(v)), [firstOrderOfView, setAnchorOrder]);
   const goToView = useCallback(
-    (v: number) => {
+    (v: number, animate = true) => {
       const clamped = Math.max(0, Math.min(views.length - 1, v));
-      binderRef.current?.goTo(clamped, Math.abs(clamped - view) <= 2);
+      binderRef.current?.goTo(clamped, animate && Math.abs(clamped - view) <= 2);
       setAnchorOrder(firstOrderOfView(clamped));
     },
     [views.length, view, firstOrderOfView, setAnchorOrder],
@@ -259,34 +262,40 @@ export default function App() {
 
   // ---- indicador de páginas ----
   const pageIdxs = (views[view] ?? []).flatMap((i) => (i.kind === 'page' ? [i.index] : []));
-  const viewText = pageIdxs.length
-    ? pageIdxs.map((i) => pageLabel(i).text).join('  |  ')
-    : view === 0
-      ? 'Tapa'
-      : 'Contratapa';
+  const pagerMain = pageIdxs.length
+    ? pageIdxs.length === 2
+      ? `Págs. ${pageIdxs[0] + 1}–${pageIdxs[1] + 1}`
+      : `Pág. ${pageIdxs[0] + 1}`
+    : 'Tapa';
+  const pagerSub = pageIdxs.length
+    ? pageIdxs.map((i) => `hoja ${pageLabel(i).sheet} ${pageLabel(i).side}`).join(' · ') + ` · de ${pages.length}`
+    : 'Binder cerrado · tocá la tapa para abrir';
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="logo-ball" aria-hidden />
-          <h1>
-            30th Celebration <small>Binder</small>
-          </h1>
+          <PokeBall size={32} />
+          <div className="brand-text">
+            <h1>30th Celebration</h1>
+            <span>Binder tracker</span>
+          </div>
         </div>
         <SearchBox cards={CARDS} owned={owned} onPick={jumpTo} />
         <div className="actions">
           <button
             type="button"
-            className="icon-btn"
+            className="tool-btn"
             onClick={undo}
             disabled={!history.length}
             title={`Deshacer (Ctrl+Z) · ${history.length} cambios`}
             aria-label="Deshacer"
           >
-            ↶{history.length > 0 && <span className="badge">{history.length}</span>}
+            <IconUndo />
+            {history.length > 0 && <span className="badge">{history.length}</span>}
           </button>
-          <label className="pockets-select" title="Bolsillos por página">
+          <label className="tool-select" title="Bolsillos por página">
+            <IconGrid width={18} height={18} />
             <span className="sr-only">Bolsillos por página</span>
             <select value={pockets} onChange={(e) => setPockets(Number(e.target.value) as PocketOption)}>
               {POCKET_OPTIONS.map((o) => (
@@ -298,22 +307,26 @@ export default function App() {
           </label>
           <button
             type="button"
-            className="icon-btn theme-btn"
+            className="tool-btn theme-btn"
             onClick={() => setTheme(dark ? 'light' : 'dark')}
             title={dark ? 'Modo claro' : 'Modo oscuro'}
             aria-label="Cambiar tema"
           >
-            {dark ? '☀' : '☾'}
+            {dark ? <IconSun /> : <IconMoon />}
           </button>
-          <button type="button" className="btn accent" onClick={() => setPanelOpen(true)} title="Progreso, faltantes y respaldo">
-            Progreso
+          <button type="button" className="progress-btn" onClick={() => setPanelOpen(true)} title="Progreso, faltantes y respaldo">
+            <span className="mini-ring" style={{ ['--p' as string]: (totalOwned / CARDS.length) * 100 }} aria-hidden />
+            <span className="progress-btn-text">
+              <b>{pct}%</b>
+              <small>
+                {totalOwned}/{CARDS.length}
+              </small>
+            </span>
+            <IconChart className="progress-btn-icon" width={18} height={18} />
           </button>
         </div>
-        <div className="progress" title={`${totalOwned} de ${CARDS.length}`}>
-          <div className="progress-fill" style={{ width: `${(totalOwned / CARDS.length) * 100}%` }} />
-          <span className="progress-text">
-            {totalOwned}/{CARDS.length} · {pct}%
-          </span>
+        <div className="progress-line" aria-hidden>
+          <span style={{ width: `${(totalOwned / CARDS.length) * 100}%` }} />
         </div>
       </header>
 
@@ -338,28 +351,32 @@ export default function App() {
       </main>
 
       <footer className="bottombar">
-        <button type="button" className="icon-btn" onClick={() => goToView(view - 1)} disabled={view <= 0} aria-label="Anterior">
-          ‹
+        <button type="button" className="pager-btn" onClick={() => goToView(view - 1)} disabled={view <= 0} aria-label="Anterior">
+          <IconChevronLeft />
         </button>
         <div className="pager">
-          <span className="pager-text">{viewText}</span>
+          <div className="pager-text">
+            <b>{pagerMain}</b>
+            <span>{pagerSub}</span>
+          </div>
           <input
             type="range"
             min={0}
             max={views.length - 1}
             value={view}
-            onChange={(e) => goToView(Number(e.target.value))}
+            onChange={(e) => goToView(Number(e.target.value), false)}
             aria-label="Ir a página"
+            style={{ ['--fill' as string]: `${views.length > 1 ? (view / (views.length - 1)) * 100 : 0}%` }}
           />
         </div>
         <button
           type="button"
-          className="icon-btn"
+          className="pager-btn"
           onClick={() => goToView(view + 1)}
           disabled={view >= views.length - 1}
           aria-label="Siguiente"
         >
-          ›
+          <IconChevronRight />
         </button>
       </footer>
 

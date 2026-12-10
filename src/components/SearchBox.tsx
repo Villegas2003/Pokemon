@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { Card } from '../types';
 import { searchCards } from '../lib/search';
 import { SECTION_LABEL } from '../lib/labels';
+import { IconSearch } from './Icons';
 
 interface Props {
   cards: Card[];
@@ -25,11 +26,12 @@ export function SearchBox({ cards, owned, onPick }: Props) {
 
   return (
     <div className="search" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+      <IconSearch className="search-icon" width={18} height={18} />
       <input
         ref={inputRef}
         type="search"
         inputMode="search"
-        placeholder="Buscar nombre o número (pikachu, 25, 01/30, R)…"
+        placeholder="Buscar carta: pikachu, 25, 01/30, R…"
         aria-label="Buscar carta"
         value={q}
         onChange={(e) => {
