@@ -1902,6 +1902,366 @@ button {
   transform: translate(-50%, 0);
 }
 
+/* ===================== Repetidas ===================== */
+/* el mini binder de repetidas: cuero azul */
+.main.mini {
+  --red: #2358b8;
+  --red-2: #0e2a63;
+}
+:root[data-theme='dark'] .main.mini {
+  --red: #1a4592;
+  --red-2: #091b40;
+}
+.dupe-badge {
+  position: absolute;
+  left: 3%;
+  bottom: 1.5%;
+  z-index: 4;
+  min-width: 2.1em;
+  padding: 0.15em 0.5em;
+  border-radius: 999px;
+  background: #1d4fa8;
+  color: #fff;
+  font: 800 clamp(10px, calc(var(--pw) * 0.1), 15px) / 1.35 var(--display);
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--page), 0 2px 5px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.main.mini .dupe-badge {
+  left: auto;
+  right: 3%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: clamp(11px, calc(var(--pw) * 0.12), 18px);
+}
+/* tapa del mini binder: etiqueta de cartón en un portaetiquetas */
+.binder.closed.mini .mini-label {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  z-index: 1;
+  width: 64%;
+  transform: translateX(-50%) rotate(-1deg);
+  padding: 6% 6% 5%;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fffdf7, #efe9dc);
+  color: #1b1c20;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12), 0 0 0 5px rgba(0, 0, 0, 0.35), 0 10px 18px -8px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  font-size: clamp(10px, calc(var(--page-w) * 0.045), 17px);
+}
+.mini-label-kicker {
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #1d4fa8;
+  text-transform: uppercase;
+  text-align: center;
+}
+.mini-label-title {
+  font: 800 2em/1 var(--display);
+  letter-spacing: -0.02em;
+}
+.mini-label-lines {
+  width: 80%;
+  height: 1.4em;
+  background: repeating-linear-gradient(transparent 0 0.6em, rgba(29, 79, 168, 0.25) 0.6em calc(0.6em + 1px));
+}
+.insert-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.insert-big b {
+  font: 800 3.2em/1 var(--display);
+  color: #1d4fa8;
+}
+.insert-big span {
+  font-size: 0.9em;
+  color: #696c74;
+  margin-top: 0.3em;
+}
+
+/* binder de repetidas vacío */
+.empty-dupes {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.empty-dupes h2 {
+  margin: 8px 0 0;
+  font: 800 24px/1.15 var(--display);
+}
+.empty-dupes ol {
+  max-width: 440px;
+  margin: 0 0 8px;
+  padding-left: 1.3em;
+  text-align: left;
+  line-height: 1.55;
+}
+.empty-binder {
+  width: 150px;
+  aspect-ratio: 0.78;
+  border-radius: 14px;
+  background: var(--grain), linear-gradient(160deg, var(--red), var(--red-2));
+  box-shadow: var(--shadow-lg), inset 0 2px 1px rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+  transform: rotate(-3deg);
+}
+.empty-binder span {
+  padding: 8px 14px;
+  border-radius: 5px;
+  background: #fffdf7;
+  color: #1b1c20;
+  font: 800 16px var(--display);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.3);
+}
+
+/* selector Binder / Repetidas */
+.mode-switch {
+  flex: none;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.mode-switch button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.mode-switch button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15), 0 0 0 1px var(--line);
+}
+.mode-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #1d4fa8;
+  color: #fff;
+  font: 800 11px/18px var(--display);
+}
+
+/* contador de repetidas en la carta grande */
+.dupes-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.dupes-row > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.dupes-row small {
+  font-size: 12px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.stepper button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.stepper output {
+  min-width: 2.2em;
+  text-align: center;
+  font: 800 20px var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.status.mine {
+  display: block;
+  color: var(--ink);
+  font-weight: 550;
+}
+.trade-hint {
+  color: #1d4fa8;
+}
+:root[data-theme='dark'] .trade-hint {
+  color: #7fb0ff;
+}
+
+/* ===================== Compartir ===================== */
+.viewer-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #1d4fa8 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, #1d4fa8 35%, transparent);
+  font-size: 14px;
+}
+.viewer-bar > svg {
+  flex: none;
+  color: #1d4fa8;
+}
+:root[data-theme='dark'] .viewer-bar > svg {
+  color: #7fb0ff;
+}
+.show-sm {
+  display: none;
+}
+.viewer-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.btn {
+  text-decoration: none;
+  color: inherit;
+}
+.btn.wide {
+  width: 100%;
+}
+.panel-sec h3 svg {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.text-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 15px;
+  outline: none;
+}
+.text-input:focus {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 4px rgba(255, 203, 5, 0.25);
+}
+.text-input.mono {
+  font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  margin-bottom: 10px;
+}
+.text-input.post {
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 10px 0;
+  white-space: pre-wrap;
+}
+.panel.share p.small {
+  margin: 0 0 10px;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 14px;
+}
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.checks input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-2);
+}
+.img-preview {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.img-preview img {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  object-position: top;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.dupe-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dupe-list button,
+.missing-group li button {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.dupe-list button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.dupe-list button:hover {
+  background: var(--surface-2);
+}
+.dupe-list .r-num {
+  display: inline-block;
+  min-width: 4.8em;
+}
+.qty {
+  margin-left: auto;
+  font: 800 13px var(--display);
+  color: #1d4fa8;
+}
+:root[data-theme='dark'] .qty {
+  color: #7fb0ff;
+}
+
 /* ===================== Responsive ===================== */
 @media (max-width: 900px) {
   .topbar {
@@ -1977,6 +2337,28 @@ button {
 }
 @media (max-width: 430px) {
   .brand-text {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .mode-switch button {
+    padding: 0 9px;
+  }
+  .mode-switch button span:not(.mode-count) {
+    display: none;
+  }
+  .hide-sm {
+    display: none;
+  }
+  .show-sm {
+    display: inline;
+  }
+  .viewer-bar {
+    font-size: 13px;
+    gap: 6px;
+    padding: 6px 6px 6px 10px;
+  }
+  .viewer-text .muted {
     display: none;
   }
 }

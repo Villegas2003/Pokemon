@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Card } from '../types';
 import { SECTION_LABEL, typeInfo } from '../lib/labels';
 import { CardPlaceholder } from './Pocket';
-import { IconCheck, IconChevronLeft, IconChevronRight, IconClose } from './Icons';
+import { IconCheck, IconChevronLeft, IconChevronRight, IconClose, IconMinus, IconPlus } from './Icons';
 
 interface Props {
   card: Card;
@@ -11,11 +11,20 @@ interface Props {
   onClose: () => void;
   onToggle: (card: Card) => void;
   onNav: (delta: number) => void;
+  /** Copias repetidas de esta carta. */
+  dupes: number;
+  /** Cambia la cantidad de repetidas (sin esto, sólo lectura). */
+  onDupes?: (card: Card, n: number) => void;
+  /** Binder compartido de otra persona: no se puede marcar. */
+  readOnly?: boolean;
+  ownerName?: string;
+  /** En sólo lectura: cómo está la carta en TU colección. */
+  mine?: { owned: boolean; dupes: number };
 }
 
 const HOLO = /rare|holo|legend|prime|ultra|secret|illustration|futuristic|amazing|vmax|vstar|gx|ex|break|lv\.x/i;
 
-export function CardModal({ card, owned, location, onClose, onToggle, onNav }: Props) {
+export function CardModal({ card, owned, location, onClose, onToggle, onNav, dupes, onDupes, readOnly, ownerName, mine }: Props) {
   const [largeOk, setLargeOk] = useState(false);
   const [largeFailed, setLargeFailed] = useState(false);
   const [smallFailed, setSmallFailed] = useState(false);
@@ -43,7 +52,8 @@ export function CardModal({ card, owned, location, onClose, onToggle, onNav }: P
   }, [onClose, onNav]);
 
   const t = typeInfo(card.type);
-  const holo = card.section === 'promo' || (card.section !== 'energy' && HOLO.test(card.rarity) && card.rarity !== 'Common');
+  const holo = card.section === 'promo' || card.section === 'energy' || (HOLO.test(card.rarity) && card.rarity !== 'Common');
+  const who = ownerName || 'Esta persona';
   const showImg = card.imageSmall && !(smallFailed && (largeFailed || !card.imageLarge));
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -119,19 +129,60 @@ export function CardModal({ card, owned, location, onClose, onToggle, onNav }: P
             <span className="where-label">Ubicación en el binder</span>
             <span className="where-value">{location}</span>
           </div>
-          <div className={`status ${owned ? 'yes' : 'no'}`}>
-            {owned ? (
-              <>
-                <IconCheck width={16} height={16} /> En tu colección
-              </>
-            ) : (
-              'Te falta esta carta'
-            )}
-          </div>
+          {readOnly ? (
+            <>
+              <div className={`status ${owned ? 'yes' : 'no'}`}>
+                {owned ? (
+                  <>
+                    <IconCheck width={16} height={16} /> {who} la tiene{dupes > 0 ? ` · ${dupes} repetida${dupes > 1 ? 's' : ''}` : ''}
+                  </>
+                ) : (
+                  `A ${ownerName || 'esta persona'} le falta`
+                )}
+              </div>
+              {mine && (
+                <div className={`status mine ${mine.owned ? 'yes' : 'no'}`}>
+                  Vos: {mine.owned ? 'la tenés' : 'te falta'}
+                  {mine.dupes > 0 ? ` · ${mine.dupes} repetida${mine.dupes > 1 ? 's' : ''}` : ''}
+                  {!mine.owned && dupes > 0 && <b className="trade-hint"> · ¡te la puede cambiar!</b>}
+                  {!owned && mine.dupes > 0 && <b className="trade-hint"> · ¡se la podés cambiar!</b>}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className={`status ${owned ? 'yes' : 'no'}`}>
+                {owned ? (
+                  <>
+                    <IconCheck width={16} height={16} /> En tu colección
+                  </>
+                ) : (
+                  'Te falta esta carta'
+                )}
+              </div>
+              <button type="button" className={`btn big ${owned ? 'ghost' : 'accent'}`} onClick={() => onToggle(card)}>
+                {owned ? 'Quitar de mi colección' : 'Marcar como conseguida'}
+              </button>
+              {onDupes && (
+                <div className="dupes-row">
+                  <span>
+                    <b>Repetidas</b>
+                    <small className="muted">copias extra para cambiar</small>
+                  </span>
+                  <div className="stepper">
+                    <button type="button" onClick={() => onDupes(card, dupes - 1)} disabled={dupes <= 0} aria-label="Una repetida menos">
+                      <IconMinus width={18} height={18} />
+                    </button>
+                    <output aria-live="polite">{dupes}</output>
+                    <button type="button" onClick={() => onDupes(card, dupes + 1)} disabled={dupes >= 99} aria-label="Una repetida más">
+                      <IconPlus width={18} height={18} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
           {!card.imageSmall && <p className="muted small">Sin imagen en las fuentes públicas: se muestra un placeholder.</p>}
-          <button type="button" className={`btn big ${owned ? 'ghost' : 'accent'}`} onClick={() => onToggle(card)}>
-            {owned ? 'Quitar de mi colección' : 'Marcar como conseguida'}
-          </button>
           <p className="modal-hint muted small">← → para recorrer · Esc para cerrar</p>
         </div>
       </div>

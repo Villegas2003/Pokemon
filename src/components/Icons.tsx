@@ -105,6 +105,57 @@ export const IconBook = (p: P) => (
 );
 
 /** Poké Ball de la marca. */
+export const IconShare = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="18" cy="5" r="2.6" />
+    <circle cx="6" cy="12" r="2.6" />
+    <circle cx="18" cy="19" r="2.6" />
+    <path d="m8.3 13.3 7.4 4.4M15.7 6.3 8.3 10.7" />
+  </svg>
+);
+export const IconLayers = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="7" y="3" width="12" height="15" rx="2" />
+    <path d="M4 7v11a3 3 0 0 0 3 3h9" />
+  </svg>
+);
+export const IconPlus = (p: P) => (
+  <svg {...base(p)} strokeWidth={2.4}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+export const IconMinus = (p: P) => (
+  <svg {...base(p)} strokeWidth={2.4}>
+    <path d="M5 12h14" />
+  </svg>
+);
+export const IconImage = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <circle cx="9" cy="10" r="1.8" />
+    <path d="m21 16-5-5-9 9" />
+  </svg>
+);
+export const IconLink = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" />
+    <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
+  </svg>
+);
+export const IconEye = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+export const IconSwap = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M7 4 3 8l4 4" />
+    <path d="M3 8h13a4 4 0 0 1 4 4" />
+    <path d="m17 20 4-4-4-4" />
+    <path d="M21 16H8a4 4 0 0 1-4-4" />
+  </svg>
+);
 export const PokeBall = ({ size = 30, ...p }: P & { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden {...p}>
     <defs>

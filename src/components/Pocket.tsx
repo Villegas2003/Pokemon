@@ -22,11 +22,15 @@ interface PocketProps {
   highlight: boolean;
   onToggle: (card: Card) => void;
   onZoom: (card: Card) => void;
+  /** Etiqueta de cantidad (p. ej. "+2" repetidas, "×3" en el binder de repetidas). */
+  countLabel?: string;
+  /** "toggle": el click marca/desmarca · "open": el click abre la carta (sólo lectura / repetidas). */
+  clickMode?: 'toggle' | 'open';
 }
 
 const LONG_PRESS_MS = 450;
 
-export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, onZoom }: PocketProps) {
+export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, onZoom, countLabel, clickMode = 'toggle' }: PocketProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -40,16 +44,17 @@ export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, o
   };
 
   const showImage = card.imageSmall && !failed;
-  const label = `${card.printedNumber} ${card.name}${owned ? ' (la tengo)' : ' (falta)'}`;
+  const label = `${card.printedNumber} ${card.name}${owned ? ' (la tengo)' : ' (falta)'}${countLabel ? ` · repetidas ${countLabel}` : ''}`;
+  const activate = () => (clickMode === 'open' ? onZoom(card) : onToggle(card));
 
   return (
     <div
       className={`pocket${owned ? ' owned' : ' missing'}${highlight ? ' highlight' : ''}`}
       role="button"
       tabIndex={0}
-      aria-pressed={owned}
+      aria-pressed={clickMode === 'toggle' ? owned : undefined}
       aria-label={label}
-      title={`${card.printedNumber} · ${card.name}\nClick: marcar · Mantener apretado: ver grande`}
+      title={`${card.printedNumber} · ${card.name}\n${clickMode === 'toggle' ? 'Click: marcar · Mantener apretado: ver grande' : 'Click: ver grande'}`}
       data-card-id={card.id}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -74,13 +79,13 @@ export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, o
           longPressed.current = false;
           return;
         }
-        onToggle(card);
+        activate();
       }}
       onKeyDown={(e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onToggle(card);
+          activate();
         } else if (e.key.toLowerCase() === 'z' || e.key === 'i') {
           onZoom(card);
         }
@@ -118,9 +123,14 @@ export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, o
       >
         <IconZoom />
       </button>
-      {owned && (
+      {owned && clickMode === 'toggle' && (
         <span className="check" aria-hidden>
           <IconCheck />
+        </span>
+      )}
+      {countLabel && (
+        <span className="dupe-badge" aria-hidden>
+          {countLabel}
         </span>
       )}
     </div>

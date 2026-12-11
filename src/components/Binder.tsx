@@ -38,6 +38,14 @@ interface Props {
   sectionStats: Record<Section, { owned: number; total: number }>;
   totalOwned: number;
   total: number;
+  /** "main": el binder de la colección · "dupes": el mini binder de repetidas. */
+  variant?: 'main' | 'dupes';
+  /** Sólo lectura (binder compartido de otra persona): sin marcar ni "Marcar página". */
+  readOnly?: boolean;
+  /** Repetidas por carta. */
+  counts?: Record<string, number>;
+  /** Nombre de quien compartió el binder (modo sólo lectura). */
+  ownerName?: string;
 }
 
 type Side = 'left' | 'right' | 'single';
@@ -48,9 +56,13 @@ const PAD_K = 0.075; // margen de la hoja, en anchos de bolsillo
 const GAP_K = 0.055;
 const RATIO = 88 / 63;
 const FLIP_MS = 720;
+const EMPTY_COUNTS: Record<string, number> = {};
 
 export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref) {
   const { pages, views, double, pockets, owned, highlightId, view, onViewChange, onToggle, onZoom, onSetPage } = props;
+  const variant = props.variant ?? 'main';
+  const counts = props.counts ?? EMPTY_COUNTS;
+  const canMark = variant === 'main' && !props.readOnly;
   const stageRef = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(stageRef);
   const { cols, rows } = gridOf(pockets);
@@ -137,8 +149,9 @@ export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref
   const renderItem = (item: ViewItem, side: Side, opts: { near: boolean; interactive: boolean; vi?: number }) => {
     const stack = opts.vi != null ? stackFor(opts.vi) : null;
     const shadow = stack ? pageShadow(side === 'left' ? stack.left : stack.right, side === 'left' ? -1 : 1) : undefined;
-    if (item.kind === 'inside') return <InsideCover {...props} />;
-    if (item.kind === 'back') return <BackInside total={props.total} totalOwned={props.totalOwned} />;
+    if (item.kind === 'inside') return variant === 'dupes' ? <DupesInside {...props} /> : <InsideCover {...props} />;
+    if (item.kind === 'back')
+      return <BackInside total={props.total} totalOwned={props.totalOwned} variant={variant} cards={pages.flat()} counts={counts} />;
     if (item.kind === 'front') return null;
     return (
       <Page
@@ -148,6 +161,9 @@ export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref
         slots={pockets}
         near={opts.near}
         interactive={opts.interactive}
+        canMark={canMark}
+        variant={variant}
+        counts={counts}
         owned={owned}
         highlightId={highlightId}
         onToggle={onToggle}
@@ -217,6 +233,9 @@ export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref
                   double={double}
                   totalOwned={props.totalOwned}
                   total={props.total}
+                  variant={variant}
+                  ownerName={props.ownerName}
+                  copies={pages.flat().reduce((a, c) => a + (counts[c.id] ?? 0), 0)}
                   onOpen={() => goTo(1)}
                 />
               ) : (
@@ -295,6 +314,9 @@ interface PageProps {
   slots: number;
   near: boolean;
   interactive: boolean;
+  canMark: boolean;
+  variant: 'main' | 'dupes';
+  counts: Record<string, number>;
   owned: Set<string>;
   highlightId: string | null;
   onToggle: (card: Card) => void;
@@ -303,10 +325,13 @@ interface PageProps {
   style?: CSSProperties;
 }
 
-function Page({ side, index, cards, slots, near, interactive, owned, highlightId, onToggle, onZoom, onSetPage, style }: PageProps) {
+function Page(props: PageProps) {
+  const { side, index, cards, slots, near, interactive, canMark, variant, counts, owned, highlightId, onToggle, onZoom, onSetPage, style } = props;
   const { n, sheet, side: face } = pageLabel(index);
-  const have = cards.filter((c) => owned.has(c.id)).length;
-  const complete = have === cards.length;
+  const dupes = variant === 'dupes';
+  const have = dupes ? cards.length : cards.filter((c) => owned.has(c.id)).length;
+  const complete = !dupes && have === cards.length;
+  const copies = dupes ? cards.reduce((a, c) => a + (counts[c.id] ?? 0), 0) : 0;
   return (
     <section className={`page ${side}${complete ? ' complete' : ''}`} aria-label={`Página ${n}`} style={style}>
       <header className="page-head">
@@ -318,9 +343,9 @@ function Page({ side, index, cards, slots, near, interactive, owned, highlightId
         </span>
         <span className={`page-count${complete ? ' done' : ''}`}>
           {complete && <IconCheck width={12} height={12} />}
-          {have}/{cards.length}
+          {dupes ? `${copies} ${copies === 1 ? 'copia' : 'copias'}` : `${have}/${cards.length}`}
         </span>
-        {interactive && (
+        {interactive && canMark && (
           <button
             type="button"
             className="page-btn"
@@ -335,15 +360,19 @@ function Page({ side, index, cards, slots, near, interactive, owned, highlightId
         {Array.from({ length: slots }, (_, i) => {
           const card = cards[i];
           if (!card) return <div className="pocket empty" key={`e${i}`} aria-hidden />;
-          if (!near) return <div className={`pocket shell${owned.has(card.id) ? ' owned' : ''}`} key={card.id} />;
+          const isOwned = dupes || owned.has(card.id);
+          if (!near) return <div className={`pocket shell${isOwned ? ' owned' : ''}`} key={card.id} />;
+          const q = counts[card.id] ?? 0;
           return (
             <Pocket
               key={card.id}
               card={card}
-              owned={owned.has(card.id)}
+              owned={isOwned}
               highlight={interactive && highlightId === card.id}
               onToggle={onToggle}
               onZoom={onZoom}
+              clickMode={canMark ? 'toggle' : 'open'}
+              countLabel={q > 0 ? (dupes ? `×${q}` : `+${q}`) : undefined}
             />
           );
         })}
@@ -352,8 +381,44 @@ function Page({ side, index, cards, slots, near, interactive, owned, highlightId
   );
 }
 
-function ClosedCover({ double, totalOwned, total, onOpen }: { double: boolean; totalOwned: number; total: number; onOpen: () => void }) {
+interface CoverProps {
+  double: boolean;
+  totalOwned: number;
+  total: number;
+  variant: 'main' | 'dupes';
+  ownerName?: string;
+  copies: number;
+  onOpen: () => void;
+}
+
+function ClosedCover({ double, totalOwned, total, variant, ownerName, copies, onOpen }: CoverProps) {
   const pct = total ? Math.round((totalOwned / total) * 100) : 0;
+  if (variant === 'dupes') {
+    return (
+      <button type="button" className={`binder closed mini ${double ? 'double' : 'single'}`} onClick={onOpen} aria-label="Abrir el binder de repetidas">
+        <span className="zip" aria-hidden />
+        <span className="stitch" aria-hidden />
+        <span className="zip-pull" aria-hidden />
+        <span className="cover-spine" aria-hidden />
+        <span className="mini-label" aria-hidden>
+          <span className="mini-label-kicker">{ownerName ? `Repetidas de ${ownerName}` : 'Pokémon TCG · 30th'}</span>
+          <span className="mini-label-title">Para cambio</span>
+          <span className="mini-label-lines" />
+        </span>
+        <span className="cover-face">
+          <span />
+          <span className="cover-meta">
+            <span className="cover-sub">
+              {total} {total === 1 ? 'carta' : 'cartas'} · {copies} {copies === 1 ? 'copia' : 'copias'}
+            </span>
+            <span className="cover-open">
+              Abrir <IconChevronRight width={16} height={16} />
+            </span>
+          </span>
+        </span>
+      </button>
+    );
+  }
   return (
     <button type="button" className={`binder closed ${double ? 'double' : 'single'}`} onClick={onOpen} aria-label="Abrir el binder">
       <span className="zip" aria-hidden />
@@ -370,7 +435,7 @@ function ClosedCover({ double, totalOwned, total, onOpen }: { double: boolean; t
           <span className="cover-name">30th Celebration</span>
         </span>
         <span className="cover-meta">
-          <span className="cover-sub">Card binder · {total} cartas</span>
+          <span className="cover-sub">{ownerName ? `Binder de ${ownerName}` : 'Card binder'} · {total} cartas</span>
           <span className="cover-progress">
             <span className="cover-bar">
               <span style={{ width: `${pct}%` }} />
@@ -386,14 +451,14 @@ function ClosedCover({ double, totalOwned, total, onOpen }: { double: boolean; t
   );
 }
 
-function InsideCover({ sectionStats, totalOwned, total }: Props) {
+function InsideCover({ sectionStats, totalOwned, total, ownerName, readOnly }: Props) {
   const pct = total ? Math.round((totalOwned / total) * 100) : 0;
   return (
     <section className="page lining left" aria-label="Interior de la tapa">
       <div className="insert-card">
         <div className="insert-head">
           <span className="insert-kicker">Checklist</span>
-          <h2>Mi colección</h2>
+          <h2>{readOnly ? (ownerName ? `Colección de ${ownerName}` : 'Colección compartida') : 'Mi colección'}</h2>
         </div>
         <div className="insert-ring" style={{ '--p': pct } as CSSProperties}>
           <span>
@@ -419,20 +484,73 @@ function InsideCover({ sectionStats, totalOwned, total }: Props) {
             );
           })}
         </ul>
-        <p className="insert-tip">Tocá una carta para marcarla · mantené apretado para verla grande</p>
+        <p className="insert-tip">
+          {readOnly ? 'Vista de sólo lectura · tocá una carta para verla grande' : 'Tocá una carta para marcarla · mantené apretado para verla grande'}
+        </p>
       </div>
     </section>
   );
 }
 
-function BackInside({ total, totalOwned }: { total: number; totalOwned: number }) {
+function BackInside(p: { total: number; totalOwned: number; variant: 'main' | 'dupes'; cards: Card[]; counts: Record<string, number> }) {
+  const copies = p.cards.reduce((a, c) => a + (p.counts[c.id] ?? 0), 0);
   return (
     <section className="page lining right" aria-label="Contratapa">
       <div className="back-note">
         <span className="back-emblem" aria-hidden />
-        <h2>{totalOwned === total ? '¡Binder completo!' : 'Fin del binder'}</h2>
-        <p>
-          {totalOwned} de {total} cartas
+        {p.variant === 'dupes' ? (
+          <>
+            <h2>Fin de las repetidas</h2>
+            <p>
+              {p.cards.length} cartas · {copies} copias
+            </p>
+          </>
+        ) : (
+          <>
+            <h2>{p.totalOwned === p.total ? '¡Binder completo!' : 'Fin del binder'}</h2>
+            <p>
+              {p.totalOwned} de {p.total} cartas
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Interior de tapa del mini binder: resumen de repetidas por sección. */
+function DupesInside({ pages, counts, readOnly, ownerName }: Props) {
+  const cards = pages.flat();
+  const c = counts ?? EMPTY_COUNTS;
+  const copies = cards.reduce((a, x) => a + (c[x.id] ?? 0), 0);
+  return (
+    <section className="page lining left" aria-label="Interior de la tapa">
+      <div className="insert-card">
+        <div className="insert-head">
+          <span className="insert-kicker">Para cambio</span>
+          <h2>{readOnly && ownerName ? `Repetidas de ${ownerName}` : 'Repetidas'}</h2>
+        </div>
+        <div className="insert-big">
+          <b>{copies}</b>
+          <span>
+            {copies === 1 ? 'copia' : 'copias'} de {cards.length} {cards.length === 1 ? 'carta' : 'cartas'}
+          </span>
+        </div>
+        <ul className="insert-stats">
+          {SECTIONS.map((s) => {
+            const list = cards.filter((x) => x.section === s);
+            if (!list.length) return null;
+            return (
+              <li key={s}>
+                <span>{SECTION_LABEL[s]}</span>
+                <span />
+                <b>{list.reduce((a, x) => a + (c[x.id] ?? 0), 0)}</b>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="insert-tip">
+          {readOnly ? 'Tocá una carta para verla grande' : 'Sumá o quitá copias desde la carta grande (botones − / +)'}
         </p>
       </div>
     </section>

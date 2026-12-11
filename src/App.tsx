@@ -5,9 +5,25 @@ import { Binder, buildViews, viewOfPage, type BinderHandle } from './components/
 import { CardModal } from './components/CardModal';
 import { Panel, type Theme } from './components/Panel';
 import { SearchBox } from './components/SearchBox';
-import { IconChart, IconGrid, IconMoon, IconSun, IconUndo, IconChevronLeft, IconChevronRight, PokeBall } from './components/Icons';
+import { ShareDialog } from './components/ShareDialog';
+import {
+  IconBook,
+  IconChart,
+  IconEye,
+  IconGrid,
+  IconLayers,
+  IconMoon,
+  IconShare,
+  IconSun,
+  IconSwap,
+  IconUndo,
+  IconChevronLeft,
+  IconChevronRight,
+  PokeBall,
+} from './components/Icons';
 import { usePersisted, useMediaQuery } from './lib/hooks';
 import { gridOf, pageLabel, POCKET_OPTIONS, SECTIONS, type PocketOption } from './lib/labels';
+import { dupeCount, readShareHash, type Dupes, type SharedBinder } from './lib/share';
 
 const CARDS = (cardsData as Card[]).slice().sort((a, b) => a.order - b.order);
 const VALID_IDS = new Set(CARDS.map((c) => c.id));
@@ -17,11 +33,23 @@ type Change = { id: string; prev: boolean };
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const isPocket = (v: unknown): v is PocketOption => POCKET_OPTIONS.some((o) => o.value === v);
 const isTheme = (v: unknown): v is Theme => v === 'auto' || v === 'light' || v === 'dark';
+const isString = (v: unknown): v is string => typeof v === 'string';
+const isDupes = (v: unknown): v is Dupes =>
+  !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((n) => Number.isInteger(n) && n >= 0);
+const cleanDupes = (d: Dupes): Dupes =>
+  Object.fromEntries(Object.entries(d).filter(([id, n]) => VALID_IDS.has(id) && n > 0).map(([id, n]) => [id, Math.min(99, n)]));
+type Mode = 'main' | 'dupes';
 
 export default function App() {
   const [ownedList, setOwnedList] = usePersisted<string[]>('binder30:owned', [], isStringArray);
   const [pockets, setPockets] = usePersisted<PocketOption>('binder30:pockets', 9, isPocket);
   const [theme, setTheme] = usePersisted<Theme>('binder30:theme', 'auto', isTheme);
+  const [dupesRaw, setDupesRaw] = usePersisted<Dupes>('binder30:dupes', {}, isDupes);
+  const [dupesPockets, setDupesPockets] = usePersisted<PocketOption>('binder30:dupesPockets', 4, isPocket);
+  const [alias, setAlias] = usePersisted<string>('binder30:name', '', isString);
+  const [mode, setMode] = useState<Mode>('main');
+  const [shared, setShared] = useState<SharedBinder | null>(() => readShareHash());
+  const [shareOpen, setShareOpen] = useState(false);
   const [history, setHistory] = useState<Change[][]>([]);
   const [zoomId, setZoomId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -30,6 +58,28 @@ export default function App() {
   const binderRef = useRef<BinderHandle>(null);
 
   const owned = useMemo(() => new Set(ownedList.filter((id) => VALID_IDS.has(id))), [ownedList]);
+  const myDupes = useMemo(() => cleanDupes(dupesRaw), [dupesRaw]);
+
+  // ---- binder compartido (link #b=…): se muestra en sólo lectura, sin tocar tu progreso ----
+  useEffect(() => {
+    const on = () => {
+      setShared(readShareHash());
+      setMode('main');
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  const readOnly = !!shared;
+  const viewOwned = shared ? shared.owned : owned;
+  const viewDupes = useMemo(() => (shared ? cleanDupes(shared.dupes) : myDupes), [shared, myDupes]);
+  const exitShared = useCallback(() => {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setShared(null);
+    setMode('main');
+  }, []);
+  useEffect(() => {
+    document.title = shared ? `Binder de ${shared.name || 'otra persona'} · 30th Celebration` : 'Binder 30th Celebration';
+  }, [shared]);
   const double = useMediaQuery('(min-width: 860px) and (min-aspect-ratio: 5/4)');
 
   // ---- tema ----
@@ -70,6 +120,18 @@ export default function App() {
   );
 
   const toggle = useCallback((card: Card) => applyChanges(new Map([[card.id, !ownedRef.current.has(card.id)]])), [applyChanges]);
+  const setDupes = useCallback(
+    (card: Card, n: number) => {
+      const v = Math.max(0, Math.min(99, Math.round(n)));
+      setDupesRaw((d) => {
+        const next = { ...d };
+        if (v > 0) next[card.id] = v;
+        else delete next[card.id];
+        return next;
+      });
+    },
+    [setDupesRaw],
+  );
   const setPage = useCallback(
     (cards: Card[], value: boolean) => {
       const n = applyChanges(new Map(cards.map((c) => [c.id, value])));
@@ -96,50 +158,73 @@ export default function App() {
     notify(`Deshecho (${last.length} ${last.length === 1 ? 'carta' : 'cartas'})`);
   }, [setOwnedList, notify]);
 
-  // ---- páginas y vistas ----
+  // ---- páginas y vistas (binder principal o mini binder de repetidas) ----
+  const dupeCards = useMemo(() => CARDS.filter((c) => (viewDupes[c.id] ?? 0) > 0), [viewDupes]);
+  const listFor = useCallback((m: Mode) => (m === 'dupes' ? dupeCards : CARDS), [dupeCards]);
+  const pocketsFor = useCallback((m: Mode) => (m === 'dupes' ? dupesPockets : pockets), [dupesPockets, pockets]);
+  const list = listFor(mode);
+  const curPockets = pocketsFor(mode);
+  const setCurPockets = mode === 'dupes' ? setDupesPockets : setPockets;
   const pages = useMemo(() => {
     const out: Card[][] = [];
-    for (let i = 0; i < CARDS.length; i += pockets) out.push(CARDS.slice(i, i + pockets));
+    for (let i = 0; i < list.length; i += curPockets) out.push(list.slice(i, i + curPockets));
     return out;
-  }, [pockets]);
+  }, [list, curPockets]);
   const views = useMemo(() => buildViews(pages.length, double), [pages.length, double]);
 
-  // La vista actual se recuerda como "primera carta visible" para sobrevivir a cambios de bolsillos/modo.
-  const [anchorOrder, setAnchorOrder] = usePersisted<number>('binder30:anchor', -1, (v): v is number => typeof v === 'number');
+  // La vista actual se recuerda como "posición de la primera carta visible" para sobrevivir a cambios de bolsillos/modo.
+  // Sólo tu binder principal la guarda; el de repetidas y los binders compartidos usan una posición temporal.
+  const [mainAnchor, setMainAnchor] = usePersisted<number>('binder30:anchor', -1, (v): v is number => typeof v === 'number');
+  const [tempAnchors, setTempAnchors] = useState<Record<string, number>>({});
+  const anchorKey = useCallback((m: Mode) => `${readOnly ? 'shared' : 'me'}-${m}`, [readOnly]);
+  const setAnchorFor = useCallback(
+    (m: Mode, v: number) => {
+      const k = anchorKey(m);
+      if (k === 'me-main') setMainAnchor(v);
+      else setTempAnchors((t) => ({ ...t, [k]: v }));
+    },
+    [anchorKey, setMainAnchor],
+  );
+  const anchor = anchorKey(mode) === 'me-main' ? mainAnchor : tempAnchors[anchorKey(mode)] ?? -1;
   const view = useMemo(() => {
-    if (anchorOrder < 0) return 0;
-    const pageIdx = Math.min(pages.length - 1, Math.floor(anchorOrder / pockets));
+    if (anchor < 0 || !pages.length) return 0;
+    const pageIdx = Math.min(pages.length - 1, Math.floor(anchor / curPockets));
     return Math.min(views.length - 1, viewOfPage(pageIdx, double));
-  }, [anchorOrder, pockets, pages.length, views.length, double]);
+  }, [anchor, curPockets, pages.length, views.length, double]);
 
   const firstOrderOfView = useCallback(
     (v: number) => {
       const item = views[v]?.find((i) => i.kind === 'page');
       if (v === 0) return -1;
-      return item && item.kind === 'page' ? item.index * pockets : CARDS.length - 1;
+      return item && item.kind === 'page' ? item.index * curPockets : list.length - 1;
     },
-    [views, pockets],
+    [views, curPockets, list.length],
   );
-  const onViewChange = useCallback((v: number) => setAnchorOrder(firstOrderOfView(v)), [firstOrderOfView, setAnchorOrder]);
+  const onViewChange = useCallback((v: number) => setAnchorFor(mode, firstOrderOfView(v)), [firstOrderOfView, setAnchorFor, mode]);
   const goToView = useCallback(
     (v: number, animate = true) => {
       const clamped = Math.max(0, Math.min(views.length - 1, v));
       binderRef.current?.goTo(clamped, animate && Math.abs(clamped - view) <= 2);
-      setAnchorOrder(firstOrderOfView(clamped));
+      setAnchorFor(mode, firstOrderOfView(clamped));
     },
-    [views.length, view, firstOrderOfView, setAnchorOrder],
+    [views.length, view, firstOrderOfView, setAnchorFor, mode],
   );
 
   const jumpTo = useCallback(
     (card: Card) => {
-      const pageIdx = Math.floor(card.order / pockets);
-      const v = viewOfPage(pageIdx, double);
-      binderRef.current?.goTo(v, Math.abs(v - view) <= 2);
-      setAnchorOrder(card.order);
+      // En el binder de repetidas, una carta sin repetidas se busca en el binder principal.
+      const target: Mode = mode === 'dupes' && !(viewDupes[card.id] > 0) ? 'main' : mode;
+      const idx = listFor(target).findIndex((c) => c.id === card.id);
+      if (idx < 0) return;
+      if (target === mode) {
+        const v = viewOfPage(Math.floor(idx / pocketsFor(target)), double);
+        binderRef.current?.goTo(v, Math.abs(v - view) <= 2);
+      } else setMode(target);
+      setAnchorFor(target, idx);
       setHighlightId(card.id);
       window.setTimeout(() => setHighlightId((h) => (h === card.id ? null : h)), 2600);
     },
-    [pockets, double, view, setAnchorOrder],
+    [mode, viewDupes, listFor, pocketsFor, double, view, setAnchorFor],
   );
 
   // ---- teclado global ----
@@ -149,10 +234,10 @@ export default function App() {
       const typing = el.closest('input, textarea, select, [contenteditable="true"]');
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
-        undo();
+        if (!readOnly) undo();
         return;
       }
-      if (typing || zoomId || panelOpen) {
+      if (typing || zoomId || panelOpen || shareOpen) {
         if (e.key === 'Escape' && panelOpen) setPanelOpen(false);
         return;
       }
@@ -171,29 +256,31 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, goToView, view, views.length, zoomId, panelOpen]);
+  }, [undo, goToView, view, views.length, zoomId, panelOpen, shareOpen, readOnly]);
 
   // ---- estadísticas ----
   const stats = useMemo(() => {
     const s = Object.fromEntries(SECTIONS.map((k) => [k, { owned: 0, total: 0 }])) as Record<Section, { owned: number; total: number }>;
     for (const c of CARDS) {
       s[c.section].total++;
-      if (owned.has(c.id)) s[c.section].owned++;
+      if (viewOwned.has(c.id)) s[c.section].owned++;
     }
     return s;
-  }, [owned]);
-  const totalOwned = owned.size;
+  }, [viewOwned]);
+  const totalOwned = viewOwned.size;
   const pct = Math.round((totalOwned / CARDS.length) * 1000) / 10;
 
   // ---- respaldo ----
   const exportJson = () => {
     const data = {
       app: 'binder-30th-celebration',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       total: CARDS.length,
       pocketsPerPage: pockets,
+      name: alias,
       owned: [...owned],
+      dupes: myDupes,
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -214,7 +301,9 @@ export default function App() {
         return;
       applyChanges(new Map(CARDS.map((c) => [c.id, ids.has(c.id)])));
       if (isPocket(parsed?.pocketsPerPage)) setPockets(parsed.pocketsPerPage);
-      notify(`Importadas ${ids.size} cartas`);
+      if (isDupes(parsed?.dupes)) setDupesRaw(cleanDupes(parsed.dupes));
+      if (isString(parsed?.name) && parsed.name.trim()) setAlias(parsed.name.trim().slice(0, 40));
+      notify(`Importadas ${ids.size} cartas${isDupes(parsed?.dupes) ? ` y ${dupeCount(cleanDupes(parsed.dupes))} repetidas` : ''}`);
     } catch {
       notify('No pude leer ese archivo JSON');
     }
@@ -226,7 +315,7 @@ export default function App() {
     notify('Progreso borrado');
   };
 
-  const copy = async (text: string) => {
+  const copy = async (text: string, message = 'Lista copiada al portapapeles') => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -237,7 +326,7 @@ export default function App() {
       document.execCommand('copy');
       ta.remove();
     }
-    notify('Lista copiada al portapapeles');
+    notify(message);
   };
 
   // ---- modal ----
@@ -246,11 +335,18 @@ export default function App() {
   const navZoom = useCallback(
     (d: number) => {
       setZoomId((id) => {
-        const i = CARDS.findIndex((c) => c.id === id);
-        return CARDS[(i + d + CARDS.length) % CARDS.length].id;
+        const nav = mode === 'dupes' && dupeCards.length ? dupeCards : CARDS;
+        const i = nav.findIndex((c) => c.id === id);
+        if (i < 0) {
+          // la carta salió de la lista (p. ej. se quitaron sus repetidas): seguimos desde su posición
+          const order = CARDS.find((c) => c.id === id)?.order ?? 0;
+          const next = d > 0 ? nav.find((c) => c.order > order) ?? nav[0] : [...nav].reverse().find((c) => c.order < order) ?? nav[nav.length - 1];
+          return next.id;
+        }
+        return nav[(i + d + nav.length) % nav.length].id;
       });
     },
-    [],
+    [mode, dupeCards],
   );
   const closeZoom = useCallback(() => setZoomId(null), []);
   const location = (c: Card) => {
@@ -270,6 +366,13 @@ export default function App() {
   const pagerSub = pageIdxs.length
     ? pageIdxs.map((i) => `hoja ${pageLabel(i).sheet} ${pageLabel(i).side}`).join(' · ') + ` · de ${pages.length}`
     : 'Binder cerrado · tocá la tapa para abrir';
+  const myCopies = dupeCount(viewDupes);
+
+  const onSearchPick = (c: Card) => {
+    // En el binder de repetidas, buscar una carta que no está abre la carta para sumarle copias.
+    if (mode === 'dupes' && !(viewDupes[c.id] > 0)) setZoomId(c.id);
+    else jumpTo(c);
+  };
 
   return (
     <div className="app">
@@ -281,23 +384,25 @@ export default function App() {
             <span>Binder tracker</span>
           </div>
         </div>
-        <SearchBox cards={CARDS} owned={owned} onPick={jumpTo} />
+        <SearchBox cards={CARDS} owned={viewOwned} onPick={onSearchPick} />
         <div className="actions">
-          <button
-            type="button"
-            className="tool-btn"
-            onClick={undo}
-            disabled={!history.length}
-            title={`Deshacer (Ctrl+Z) · ${history.length} cambios`}
-            aria-label="Deshacer"
-          >
-            <IconUndo />
-            {history.length > 0 && <span className="badge">{history.length}</span>}
-          </button>
-          <label className="tool-select" title="Bolsillos por página">
+          {!readOnly && (
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={undo}
+              disabled={!history.length}
+              title={`Deshacer (Ctrl+Z) · ${history.length} cambios`}
+              aria-label="Deshacer"
+            >
+              <IconUndo />
+              {history.length > 0 && <span className="badge">{history.length}</span>}
+            </button>
+          )}
+          <label className="tool-select" title={mode === 'dupes' ? 'Bolsillos por página (repetidas)' : 'Bolsillos por página'}>
             <IconGrid width={18} height={18} />
             <span className="sr-only">Bolsillos por página</span>
-            <select value={pockets} onChange={(e) => setPockets(Number(e.target.value) as PocketOption)}>
+            <select value={curPockets} onChange={(e) => setCurPockets(Number(e.target.value) as PocketOption)}>
               {POCKET_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -314,6 +419,11 @@ export default function App() {
           >
             {dark ? <IconSun /> : <IconMoon />}
           </button>
+          {!readOnly && (
+            <button type="button" className="tool-btn" onClick={() => setShareOpen(true)} title="Compartir mi binder" aria-label="Compartir">
+              <IconShare />
+            </button>
+          )}
           <button type="button" className="progress-btn" onClick={() => setPanelOpen(true)} title="Progreso, faltantes y respaldo">
             <span className="mini-ring" style={{ ['--p' as string]: (totalOwned / CARDS.length) * 100 }} aria-hidden />
             <span className="progress-btn-text">
@@ -325,32 +435,94 @@ export default function App() {
             <IconChart className="progress-btn-icon" width={18} height={18} />
           </button>
         </div>
+        {shared && (
+          <div className="viewer-bar">
+            <IconEye width={18} height={18} />
+            <span className="viewer-text">
+              <span className="hide-sm">Estás viendo el binder de </span>
+              <span className="show-sm">Binder de </span>
+              <b>{shared.name || 'otra persona'}</b>
+              <span className="muted">
+                {' '}
+                · {totalOwned}/{CARDS.length} · sólo lectura
+              </span>
+            </span>
+            <button type="button" className="btn small" onClick={() => setPanelOpen(true)}>
+              <IconSwap width={16} height={16} /> <span className="hide-sm">Cambios posibles</span>
+            </button>
+            <button type="button" className="btn small accent" onClick={exitShared}>
+              Volver a mi binder
+            </button>
+          </div>
+        )}
         <div className="progress-line" aria-hidden>
           <span style={{ width: `${(totalOwned / CARDS.length) * 100}%` }} />
         </div>
       </header>
 
-      <main className="main">
-        <Binder
-          ref={binderRef}
-          pages={pages}
-          views={views}
-          double={double}
-          pockets={pockets}
-          owned={owned}
-          highlightId={highlightId}
-          view={view}
-          onViewChange={onViewChange}
-          onToggle={toggle}
-          onZoom={openZoom}
-          onSetPage={setPage}
-          sectionStats={stats}
-          totalOwned={totalOwned}
-          total={CARDS.length}
-        />
+      <main className={`main${mode === 'dupes' ? ' mini' : ''}`}>
+        {mode === 'dupes' && dupeCards.length === 0 ? (
+          <div className="empty-dupes">
+            <div className="empty-binder" aria-hidden>
+              <span>Para cambio</span>
+            </div>
+            {readOnly ? (
+              <>
+                <h2>{shared?.name || 'Esta persona'} no cargó repetidas</h2>
+                <p className="muted">Volvé al binder para ver su colección.</p>
+              </>
+            ) : (
+              <>
+                <h2>Tu binder de repetidas está vacío</h2>
+                <ol className="muted">
+                  <li>Buscá una carta arriba, o abrila desde el binder con la lupa (o manteniéndola apretada).</li>
+                  <li>
+                    En <b>Repetidas</b>, tocá <b>+</b> por cada copia extra que tengas.
+                  </li>
+                  <li>Aparece acá, ordenada como en el binder, lista para mostrar o compartir.</li>
+                </ol>
+                <button type="button" className="btn accent" onClick={() => document.querySelector<HTMLInputElement>('.search input')?.focus()}>
+                  Buscar una carta
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
+          <Binder
+            key={`${mode}-${readOnly}`}
+            ref={binderRef}
+            pages={pages}
+            views={views}
+            double={double}
+            pockets={curPockets}
+            owned={viewOwned}
+            highlightId={highlightId}
+            view={view}
+            onViewChange={onViewChange}
+            onToggle={readOnly ? openZoom : toggle}
+            onZoom={openZoom}
+            onSetPage={setPage}
+            sectionStats={stats}
+            totalOwned={mode === 'dupes' ? dupeCards.length : totalOwned}
+            total={mode === 'dupes' ? dupeCards.length : CARDS.length}
+            variant={mode}
+            readOnly={readOnly}
+            counts={viewDupes}
+            ownerName={shared?.name || (readOnly ? 'otra persona' : undefined)}
+          />
+        )}
       </main>
 
       <footer className="bottombar">
+        <div className="mode-switch" role="tablist" aria-label="Binder">
+          <button type="button" role="tab" aria-selected={mode === 'main'} className={mode === 'main' ? 'on' : ''} onClick={() => setMode('main')}>
+            <IconBook width={17} height={17} /> <span>Binder</span>
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'dupes'} className={mode === 'dupes' ? 'on' : ''} onClick={() => setMode('dupes')}>
+            <IconLayers width={17} height={17} /> <span>Repetidas</span>
+            {myCopies > 0 && <span className="mode-count">{myCopies}</span>}
+          </button>
+        </div>
         <button type="button" className="pager-btn" onClick={() => goToView(view - 1)} disabled={view <= 0} aria-label="Anterior">
           <IconChevronLeft />
         </button>
@@ -383,18 +555,35 @@ export default function App() {
       {zoomCard && (
         <CardModal
           card={zoomCard}
-          owned={owned.has(zoomCard.id)}
+          owned={viewOwned.has(zoomCard.id)}
           location={location(zoomCard)}
           onClose={closeZoom}
           onToggle={toggle}
           onNav={navZoom}
+          dupes={viewDupes[zoomCard.id] ?? 0}
+          onDupes={readOnly ? undefined : setDupes}
+          readOnly={readOnly}
+          ownerName={shared?.name}
+          mine={readOnly ? { owned: owned.has(zoomCard.id), dupes: myDupes[zoomCard.id] ?? 0 } : undefined}
         />
       )}
 
       {panelOpen && (
         <Panel
           cards={CARDS}
-          owned={owned}
+          owned={viewOwned}
+          dupes={viewDupes}
+          readOnly={readOnly}
+          ownerName={shared?.name}
+          mine={readOnly ? { owned, dupes: myDupes } : undefined}
+          onShare={
+            readOnly
+              ? undefined
+              : () => {
+                  setPanelOpen(false);
+                  setShareOpen(true);
+                }
+          }
           stats={stats}
           pockets={pockets}
           theme={theme}
@@ -409,6 +598,19 @@ export default function App() {
           onReset={resetAll}
           onCopy={copy}
           onClose={() => setPanelOpen(false)}
+        />
+      )}
+
+      {shareOpen && (
+        <ShareDialog
+          cards={CARDS}
+          owned={owned}
+          dupes={myDupes}
+          name={alias}
+          onName={setAlias}
+          onCopy={copy}
+          notify={notify}
+          onClose={() => setShareOpen(false)}
         />
       )}
 

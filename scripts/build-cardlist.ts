@@ -11,8 +11,9 @@
  * TCGdex además aporta el orden oficial 01/30–30/30 de la Classic Collection
  * (la Pokémon TCG API la numera con el número de la carta original).
  *
- * Promos (MEP Black Star Promos 094–110): datos de TCGdex (set "mep") e imagen de
- * images.scrydex.com/pokemon/mep-N, verificada carta por carta.
+ * Promos (MEP Black Star Promos 094–110) y energías básicas foil (MEE 009–016, las que
+ * llevan el logo de los 30 años): datos de TCGdex (sets "mep" y "mee") e imagen de
+ * images.scrydex.com/pokemon/{mep|mee}-N, verificada carta por carta.
  *
  * Uso:  npm run cards          (opcional: POKEMONTCG_API_KEY en .env)
  */
@@ -81,6 +82,8 @@ interface Slot {
 }
 
 const ENERGY_TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal'];
+// Energías foil de la colección: MEE 009–016 (mismo orden que ENERGY_TYPES).
+const ENERGY_FIRST = 9;
 
 // Orden 01/30–30/30 de la Classic Collection (respaldo si TCGdex no responde).
 const CLASSIC_ORDER_FALLBACK = [
@@ -146,14 +149,14 @@ for (let n = 1; n <= 30; n++) {
     card: blank({ id: `30cc-${pad(n, 2)}`, number: pad(n, 2), printedNumber: `${pad(n, 2)}/30`, section: 'classic' }),
   });
 }
-for (const t of ENERGY_TYPES) {
+for (const [i, t] of ENERGY_TYPES.entries()) {
   slots.push({
     key: `e:${t}`,
     filled: false,
     card: blank({
       id: `energy-${t.toLowerCase()}`,
-      number: t.slice(0, 3).toUpperCase(),
-      printedNumber: '—',
+      number: pad(ENERGY_FIRST + i),
+      printedNumber: `MEE ${pad(ENERGY_FIRST + i)}`,
       section: 'energy',
       name: `Basic ${t} Energy`,
       type: t,
@@ -197,7 +200,7 @@ function setImage(key: string, small: string, large: string, source: CardSource)
   slot.card.imageLarge = large;
   slot.card.source = source;
 }
-const missingImage = () => slots.filter((s) => !s.card.imageSmall && s.card.section !== 'energy');
+const missingImage = () => slots.filter((s) => !s.card.imageSmall);
 
 // Clave de bolsillo a partir del número del set principal.
 function mainKey(num: string): string | null {
@@ -237,6 +240,7 @@ interface TdxCard { id: string; localId: string; name: string; image?: string; r
 let tdxMain: TdxSet | null = null;
 let tdxClassic: TdxSet | null = null;
 let tdxPromo: TdxSet | null = null;
+let tdxEnergy: TdxSet | null = null;
 try {
   const sets = await getJson<TdxSetBrief[]>(`${TCGDEX}/sets`);
   const main = sets.find((s) => s.name === '30th Celebration');
@@ -245,6 +249,8 @@ try {
   if (classic) tdxClassic = await getJson<TdxSet>(`${TCGDEX}/sets/${classic.id}`);
   const promo = sets.find((s) => s.id === 'mep' || /^MEP Black Star Promos$/i.test(s.name));
   if (promo) tdxPromo = await getJson<TdxSet>(`${TCGDEX}/sets/${promo.id}`);
+  const energy = sets.find((s) => s.id === 'mee' || /^Mega Evolution Energy$/i.test(s.name));
+  if (energy) tdxEnergy = await getJson<TdxSet>(`${TCGDEX}/sets/${energy.id}`);
   if (tdxClassic?.cards.length === 30) {
     classicOrder = [...tdxClassic.cards].sort((a, b) => parseInt(a.localId) - parseInt(b.localId)).map((c) => c.name);
     classicOrderSource = `TCGdex (${tdxClassic.id})`;
@@ -374,23 +380,27 @@ if (missingImage().length) {
     const n = /^\d+$/.test(c.localId) ? parseInt(c.localId, 10) : NaN;
     return n >= PROMO_FIRST && n <= PROMO_LAST ? `p:${n}` : null;
   });
+  await tdxFill(tdxEnergy, (c) => {
+    const i = (/^\d+$/.test(c.localId) ? parseInt(c.localId, 10) : NaN) - ENERGY_FIRST;
+    return i >= 0 && i < ENERGY_TYPES.length ? `e:${ENERGY_TYPES[i]}` : null;
+  });
 }
 
-// ---------- promos: imagen de images.scrydex.com (mismo host que usa la Pokémon TCG API) ----------
+// ---------- promos y energías: imagen de images.scrydex.com (mismo host que usa la Pokémon TCG API) ----------
 {
-  const pending = missingImage().filter((s) => s.card.section === 'promo');
+  const SCRYDEX_SET: Partial<Record<Section, string>> = { promo: 'mep', energy: 'mee' };
+  const pending = missingImage().filter((s) => SCRYDEX_SET[s.card.section]);
   const results = await Promise.all(
     pending.map(async (s) => {
-      const n = parseInt(s.card.number, 10);
-      const small = `https://images.scrydex.com/pokemon/mep-${n}/small`;
-      return { s, n, ok: await isImage(small) };
+      const id = `${SCRYDEX_SET[s.card.section]}-${parseInt(s.card.number, 10)}`;
+      return { s, id, ok: await isImage(`https://images.scrydex.com/pokemon/${id}/small`) };
     }),
   );
-  for (const { s, n, ok } of results) {
+  for (const { s, id, ok } of results) {
     if (!ok) continue;
-    setImage(s.key, `https://images.scrydex.com/pokemon/mep-${n}/small`, `https://images.scrydex.com/pokemon/mep-${n}/large`, 'pattern');
-    if (!s.card.sourceId) s.card.sourceId = `mep-${pad(n)}`;
-    bump('scrydex (promos)', 'promo');
+    setImage(s.key, `https://images.scrydex.com/pokemon/${id}/small`, `https://images.scrydex.com/pokemon/${id}/large`, 'pattern');
+    if (!s.card.sourceId) s.card.sourceId = id;
+    bump(`scrydex (${s.card.section})`, s.card.section);
   }
 }
 
@@ -405,7 +415,7 @@ if (missingImage().length) {
   console.log(`Patrón pokemoncard.io: ${ok}/${samples.length} URLs de prueba devolvieron una imagen`);
   if (ok >= 3) {
     for (const s of missingImage()) {
-      if (s.card.section === 'promo') continue;
+      if (s.card.section !== 'main' && s.card.section !== 'pikachu' && s.card.section !== 'secret' && s.card.section !== 'mew' && s.card.section !== 'classic') continue;
       const n = s.card.section === 'classic' ? String(parseInt(s.card.number)) : s.card.number.replace(/^0+/, '');
       const url = s.card.section === 'classic' ? PATTERN.classic(n) : PATTERN.main(n);
       setImage(s.key, url, url, 'pattern');
@@ -418,6 +428,7 @@ if (missingImage().length) {
 for (const s of slots) {
   if (!s.card.name) s.card.name = s.card.section === 'classic' ? `Classic ${s.card.printedNumber}` : `Carta ${s.card.printedNumber}`;
   if (!s.card.rarity) s.card.rarity = '—';
+  if (s.card.section === 'energy') s.card.rarity = 'Energía básica foil';
 }
 
 // ---------- salida ----------
@@ -430,7 +441,7 @@ const SECTION_LABEL: Record<Section, string> = {
   secret: 'Secretas 129–158',
   mew: 'Mew RGB',
   classic: 'Classic Collection',
-  energy: 'Energías básicas foil',
+  energy: 'Energías básicas foil (MEE)',
   promo: 'Promos 30 aniversario (MEP)',
 };
 const rows = (Object.keys(SECTION_LABEL) as Section[]).map((sec) => {

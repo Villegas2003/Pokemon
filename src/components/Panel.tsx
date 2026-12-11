@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Card, Section } from '../types';
-import { IconClose, IconCopy, IconDownload, IconTrash, IconUpload } from './Icons';
+import { IconClose, IconCopy, IconDownload, IconShare, IconSwap, IconTrash, IconUpload } from './Icons';
+import type { Dupes } from '../lib/share';
 import { POCKET_OPTIONS, SECTION_HINT, SECTION_LABEL, SECTIONS, type PocketOption } from '../lib/labels';
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -19,6 +20,13 @@ interface Props {
   onReset: () => void;
   onCopy: (text: string) => void;
   onClose: () => void;
+  dupes: Dupes;
+  onShare?: () => void;
+  /** Binder compartido de otra persona. */
+  readOnly?: boolean;
+  ownerName?: string;
+  /** En sólo lectura: tu propia colección, para ver cambios posibles. */
+  mine?: { owned: Set<string>; dupes: Dupes };
 }
 
 export function missingText(cards: Card[], owned: Set<string>) {
@@ -41,6 +49,12 @@ export function Panel(p: Props) {
   const totalOwned = SECTIONS.reduce((a, s) => a + p.stats[s].owned, 0);
   const total = p.cards.length;
   const missing = p.cards.filter((c) => !p.owned.has(c.id));
+  const extra = p.cards.filter((c) => (p.dupes[c.id] ?? 0) > 0);
+  const copies = extra.reduce((a, c) => a + p.dupes[c.id], 0);
+  // Cambios posibles con el binder que estás viendo.
+  const canGive = p.mine ? p.cards.filter((c) => (p.dupes[c.id] ?? 0) > 0 && !p.mine!.owned.has(c.id)) : [];
+  const canGet = p.mine ? p.cards.filter((c) => (p.mine!.dupes[c.id] ?? 0) > 0 && !p.owned.has(c.id)) : [];
+  const who = p.ownerName || 'esta persona';
 
   const prefetchAll = async () => {
     const urls = p.cards.flatMap((c) => (c.imageSmall ? [c.imageSmall] : []));
@@ -65,7 +79,7 @@ export function Panel(p: Props) {
       <aside className="panel" role="dialog" aria-label="Progreso y ajustes" onClick={(e) => e.stopPropagation()}>
         <header className="panel-head">
           <div>
-            <span className="panel-kicker">Tu colección</span>
+            <span className="panel-kicker">{p.readOnly ? `Colección de ${p.ownerName || 'otra persona'}` : 'Tu colección'}</span>
             <h2>
               {Math.round((totalOwned / total) * 100)}%<small> completo</small>
             </h2>
@@ -77,6 +91,24 @@ export function Panel(p: Props) {
             <IconClose />
           </button>
         </header>
+
+        {p.onShare && (
+          <section className="panel-sec">
+            <button type="button" className="btn accent wide" onClick={p.onShare}>
+              <IconShare width={17} height={17} /> Compartir: link, publicación e imagen
+            </button>
+          </section>
+        )}
+
+        {p.mine && (
+          <section className="panel-sec">
+            <h3>
+              <IconSwap width={18} height={18} /> Cambios posibles
+            </h3>
+            <TradeList title={`Te puede dar (${canGive.length})`} hint={`Repetidas de ${who} que a vos te faltan`} list={canGive} dupes={p.dupes} onJump={p.onJump} />
+            <TradeList title={`Le podés dar (${canGet.length})`} hint={`Tus repetidas que a ${who} le faltan`} list={canGet} dupes={p.mine.dupes} onJump={p.onJump} />
+          </section>
+        )}
 
         <section className="panel-sec">
           <Bar label="Total" hint="" owned={totalOwned} total={total} big />
@@ -120,6 +152,28 @@ export function Panel(p: Props) {
         </section>
 
         <section className="panel-sec">
+          <div className="sec-title">
+            <h3>Repetidas ({copies})</h3>
+          </div>
+          {extra.length === 0 ? (
+            <p className="muted small">
+              {p.readOnly ? 'No cargó repetidas.' : 'Abrí una carta (lupa o mantener apretado) y sumá copias con + en “Repetidas”.'}
+            </p>
+          ) : (
+            <ul className="dupe-list">
+              {extra.map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => p.onJump(c)} title="Ir a la página">
+                    <span className="r-num">{c.printedNumber}</span> {c.name}
+                    <b className="qty">×{p.dupes[c.id]}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel-sec">
           <h3>Ajustes</h3>
           <div className="field">
             <span>Bolsillos por página</span>
@@ -158,9 +212,11 @@ export function Panel(p: Props) {
           </div>
         </section>
 
-        <section className="panel-sec">
+        {!p.readOnly && <section className="panel-sec">
           <h3>Respaldo</h3>
-          <p className="muted small">El progreso se guarda solo en este navegador. Exportá un JSON para pasarlo a otro dispositivo.</p>
+          <p className="muted small">
+            El progreso (y las repetidas) se guarda sólo en este navegador. Exportá un JSON para pasarlo a otro dispositivo.
+          </p>
           <div className="row">
             <button type="button" className="btn small" onClick={p.onExport}>
               <IconDownload width={16} height={16} /> Exportar JSON
@@ -183,11 +239,10 @@ export function Panel(p: Props) {
               }}
             />
           </div>
-        </section>
+        </section>}
 
         <footer className="panel-foot muted small">
-          Imágenes: Pokémon TCG API (images.scrydex.com). Las 8 energías básicas foil no figuran en las APIs públicas y se
-          muestran como placeholder. Atajos: ←/→ páginas · Ctrl+Z deshacer · Esc cerrar.
+          Imágenes: Pokémon TCG API y TCGdex (images.scrydex.com). Atajos: ←/→ páginas · Ctrl+Z deshacer · Esc cerrar.
         </footer>
       </aside>
     </div>
@@ -210,5 +265,29 @@ function Bar({ label, hint, owned, total, big }: { label: string; hint: string; 
         <div className="bar-fill" style={{ width: `${pct}%` }} />
       </div>
     </div>
+  );
+}
+
+function TradeList({ title, hint, list, dupes, onJump }: { title: string; hint: string; list: Card[]; dupes: Dupes; onJump: (c: Card) => void }) {
+  return (
+    <details className="missing-group" open={list.length > 0 && list.length <= 12}>
+      <summary>
+        {title} <small className="muted">· {hint}</small>
+      </summary>
+      {list.length === 0 ? (
+        <p className="muted small">Ninguna por ahora.</p>
+      ) : (
+        <ul>
+          {list.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => onJump(c)} title="Ir a la página">
+                <span className="r-num">{c.printedNumber}</span> {c.name}
+                {dupes[c.id] > 1 && <b className="qty">×{dupes[c.id]}</b>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
