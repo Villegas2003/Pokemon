@@ -32,9 +32,20 @@ interface PocketProps {
 
 const LONG_PRESS_MS = 450;
 
+/** Imágenes ya descargadas: al volver a montarse (p. ej. al terminar de girar la hoja) aparecen sin fundido. */
+const seen = new Set<string>();
+export function preloadImage(src: string) {
+  if (seen.has(src)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => seen.add(src);
+  img.src = src;
+}
+
 export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, onZoom, countLabel, clickMode = 'toggle', priceLabel }: PocketProps) {
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => !!card.imageSmall && seen.has(card.imageSmall));
+  const [instant] = useState(loaded);
   const timer = useRef<number | undefined>(undefined);
   const start = useRef<{ x: number; y: number } | null>(null);
   const longPressed = useRef(false);
@@ -100,11 +111,14 @@ export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, o
             <img
               src={card.imageSmall!}
               alt=""
-              loading="lazy"
-              decoding="async"
+              loading={instant ? 'eager' : 'lazy'}
+              decoding={instant ? 'sync' : 'async'}
               draggable={false}
               className={loaded ? 'loaded' : ''}
-              onLoad={() => setLoaded(true)}
+              onLoad={() => {
+                seen.add(card.imageSmall!);
+                setLoaded(true);
+              }}
               onError={() => setFailed(true)}
             />
           </>

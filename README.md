@@ -70,7 +70,7 @@ Los ids guardados (`30c-023`, `30cc-01`, `energy-fire`, `promo-104`…) no depen
   el detalle (bajo / alto / Cardmarket) y el link a TCGplayer. El panel muestra el valor de tu colección, de lo que te falta,
   de tus repetidas y las cartas más caras. Se ocultan desde Ajustes.
 - **Buscador** (o `/`): nombre (`pikachu`, `mew ex`) o número (`25`, `023/128`, `01/30`, `R`, `MEP 104`); salta a la página y resalta la carta.
-- **←/→**, PageUp/PageDown, Inicio/Fin, flechas ‹ › o deslizar: cambiar de página.
+- **←/→**, PageUp/PageDown, Inicio/Fin, flechas ‹ › o deslizar: cambiar de página. Las hojas giran como en un binder real: se pueden arrastrar con el dedo o el mouse (soltás a mitad de camino y vuelve), la tapa se abre y se cierra, y los saltos largos (buscar, Inicio/Fin) hojean varias hojas. Click en la esquina de la hoja también la pasa.
 - **Progreso**: avance total y por sección, lista de faltantes (con *Copiar lista*), bolsillos por página (4, 9, 12, 16), tema, precarga de imágenes y respaldo JSON.
 
 Cada página indica `Pág. N · hoja X frente/reverso`: la página 1 es el frente de la hoja 1 (lado derecho al abrir la tapa), la 2 es su reverso, y así.

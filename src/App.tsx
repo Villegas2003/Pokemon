@@ -207,7 +207,7 @@ export default function App() {
   const goToView = useCallback(
     (v: number, animate = true) => {
       const clamped = Math.max(0, Math.min(views.length - 1, v));
-      binderRef.current?.goTo(clamped, animate && Math.abs(clamped - view) <= 2);
+      binderRef.current?.goTo(clamped, animate);
       setAnchorFor(mode, firstOrderOfView(clamped));
     },
     [views.length, view, firstOrderOfView, setAnchorFor, mode],
@@ -221,11 +221,11 @@ export default function App() {
       if (idx < 0) return;
       if (target === mode) {
         const v = viewOfPage(Math.floor(idx / pocketsFor(target)), double);
-        binderRef.current?.goTo(v, Math.abs(v - view) <= 2);
+        binderRef.current?.goTo(v, true);
       } else setMode(target);
       setAnchorFor(target, idx);
       setHighlightId(card.id);
-      window.setTimeout(() => setHighlightId((h) => (h === card.id ? null : h)), 2600);
+      window.setTimeout(() => setHighlightId((h) => (h === card.id ? null : h)), 4200);
     },
     [mode, viewDupes, listFor, pocketsFor, double, view, setAnchorFor],
   );
