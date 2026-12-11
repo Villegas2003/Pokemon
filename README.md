@@ -66,6 +66,9 @@ Los ids guardados (`30c-023`, `30cc-01`, `energy-fire`, `promo-104`…) no depen
   **Binder / Repetidas** cambia al mini binder azul "Para cambio", con sólo esas cartas y su cantidad (4 por página por defecto).
 - **Compartir** (ícono arriba): link de tu binder, publicación de texto para grupos ("Busco" / "Tengo para cambio")
   e imagen con las cartas, para descargar o compartir desde el celular.
+- **Precios**: cada carta muestra su precio de mercado de TCGplayer (USD) abajo del bolsillo; en la carta grande,
+  el detalle (bajo / alto / Cardmarket) y el link a TCGplayer. El panel muestra el valor de tu colección, de lo que te falta,
+  de tus repetidas y las cartas más caras. Se ocultan desde Ajustes.
 - **Buscador** (o `/`): nombre (`pikachu`, `mew ex`) o número (`25`, `023/128`, `01/30`, `R`, `MEP 104`); salta a la página y resalta la carta.
 - **←/→**, PageUp/PageDown, Inicio/Fin, flechas ‹ › o deslizar: cambiar de página.
 - **Progreso**: avance total y por sección, lista de faltantes (con *Copiar lista*), bolsillos por página (4, 9, 12, 16), tema, precarga de imágenes y respaldo JSON.
@@ -91,3 +94,17 @@ No hay servidor: tu colección y tus repetidas viajan codificadas en el `#` del 
 puede ver tus repetidas y en **Cambios posibles** ve qué le podés dar y qué te puede dar según su colección.
 El link es una foto del momento: si marcás cartas nuevas, generá el link otra vez.
 El orden de los ids del link está en `src/lib/share.ts` (`SHARE_IDS`) y sólo se le agregan cartas al final.
+
+## Precios de mercado
+
+`public/prices.json` sale de TCGdex, que publica los precios de TCGplayer (market price, USD) y de Cardmarket (EUR).
+Las cartas que no están en TCGplayer (hoy las 8 energías y 4 secretas) muestran la tendencia de Cardmarket en euros
+y no suman al total en dólares. Para regenerarlo a mano:
+
+```bash
+npm run prices
+```
+
+El workflow de GitHub Pages lo regenera y vuelve a publicar todos los días (13:47 UTC). Si TCGdex no responde,
+se publica el `prices.json` guardado en el repo. GitHub pausa los workflows programados de repos sin actividad
+por 60 días: si los precios dejan de actualizarse, reactivalo en la pestaña Actions.

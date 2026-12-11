@@ -1,4 +1,5 @@
-import type { Card } from '../types';
+import type { Card, PriceData } from '../types';
+import { priceText, sumUsd, fmtUsd } from './prices';
 import { SECTION_LABEL, SECTIONS } from './labels';
 
 /**
@@ -126,9 +127,12 @@ export function communityPost(opts: {
   dupes: Dupes;
   name: string;
   link?: string;
-  include: { missing: boolean; dupes: boolean };
+  include: { missing: boolean; dupes: boolean; prices?: boolean };
+  prices?: PriceData | null;
 }) {
   const { cards, owned, dupes, name, link, include } = opts;
+  const pc = include.prices && opts.prices ? opts.prices.cards : null;
+  const withPrice = (c: Card, txt: string) => (pc && pc[c.id] ? `${txt} (${priceText(pc[c.id])})` : txt);
   const missing = cards.filter((c) => !owned.has(c.id));
   const extra = cards.filter((c) => (dupes[c.id] ?? 0) > 0);
   const out: string[] = [];
@@ -144,7 +148,11 @@ export function communityPost(opts: {
   if (include.dupes && extra.length) {
     out.push('');
     out.push(`🔁 TENGO PARA CAMBIO (${dupeCount(dupes)}):`);
-    out.push(...grouped(extra, (c) => `${short(c)}${dupes[c.id] > 1 ? ` ×${dupes[c.id]}` : ''}`));
+    out.push(...grouped(extra, (c) => withPrice(c, `${short(c)}${dupes[c.id] > 1 ? ` ×${dupes[c.id]}` : ''}`)));
+    if (pc) {
+      const v = sumUsd(extra.map((c) => c.id), opts.prices!, (id) => dupes[id] ?? 0);
+      if (v.total) out.push(`Valor aprox. (TCGplayer): ${fmtUsd(v.total)}`);
+    }
   }
   if (link) {
     out.push('');

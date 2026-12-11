@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { Card, Section } from '../types';
+import type { Card, PriceData, Section } from '../types';
+import { priceTag } from '../lib/prices';
 import { gridOf, pageLabel, SECTION_LABEL, SECTIONS, type PocketOption } from '../lib/labels';
 import { useElementSize, useMediaQuery } from '../lib/hooks';
 import { Pocket } from './Pocket';
@@ -46,6 +47,9 @@ interface Props {
   counts?: Record<string, number>;
   /** Nombre de quien compartió el binder (modo sólo lectura). */
   ownerName?: string;
+  /** Precios de mercado (null mientras cargan o si no hay). */
+  prices?: PriceData | null;
+  showPrices?: boolean;
 }
 
 type Side = 'left' | 'right' | 'single';
@@ -63,6 +67,7 @@ export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref
   const variant = props.variant ?? 'main';
   const counts = props.counts ?? EMPTY_COUNTS;
   const canMark = variant === 'main' && !props.readOnly;
+  const priceCards = props.showPrices && props.prices ? props.prices.cards : null;
   const stageRef = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(stageRef);
   const { cols, rows } = gridOf(pockets);
@@ -163,6 +168,7 @@ export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref
         interactive={opts.interactive}
         canMark={canMark}
         variant={variant}
+        prices={pocketW >= 58 ? priceCards : null}
         counts={counts}
         owned={owned}
         highlightId={highlightId}
@@ -316,6 +322,7 @@ interface PageProps {
   interactive: boolean;
   canMark: boolean;
   variant: 'main' | 'dupes';
+  prices: PriceData['cards'] | null;
   counts: Record<string, number>;
   owned: Set<string>;
   highlightId: string | null;
@@ -326,7 +333,7 @@ interface PageProps {
 }
 
 function Page(props: PageProps) {
-  const { side, index, cards, slots, near, interactive, canMark, variant, counts, owned, highlightId, onToggle, onZoom, onSetPage, style } = props;
+  const { side, index, cards, slots, near, interactive, canMark, variant, prices, counts, owned, highlightId, onToggle, onZoom, onSetPage, style } = props;
   const { n, sheet, side: face } = pageLabel(index);
   const dupes = variant === 'dupes';
   const have = dupes ? cards.length : cards.filter((c) => owned.has(c.id)).length;
@@ -373,6 +380,7 @@ function Page(props: PageProps) {
               onZoom={onZoom}
               clickMode={canMark ? 'toggle' : 'open'}
               countLabel={q > 0 ? (dupes ? `×${q}` : `+${q}`) : undefined}
+              priceLabel={prices ? priceTag(prices[card.id]) || undefined : undefined}
             />
           );
         })}

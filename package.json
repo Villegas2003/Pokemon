@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "cards": "tsx scripts/build-cardlist.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prices": "tsx scripts/build-prices.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

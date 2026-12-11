@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { Card } from '../types';
+import type { Card, PriceEntry } from '../types';
+import { fmtEur, fmtUsd, tcgplayerUrl } from '../lib/prices';
 import { SECTION_LABEL, typeInfo } from '../lib/labels';
 import { CardPlaceholder } from './Pocket';
 import { IconCheck, IconChevronLeft, IconChevronRight, IconClose, IconMinus, IconPlus } from './Icons';
@@ -20,11 +21,15 @@ interface Props {
   ownerName?: string;
   /** En sólo lectura: cómo está la carta en TU colección. */
   mine?: { owned: boolean; dupes: number };
+  /** Precio de mercado y fecha de actualización. */
+  price?: PriceEntry;
+  priceUpdated?: string;
 }
 
 const HOLO = /rare|holo|legend|prime|ultra|secret|illustration|futuristic|amazing|vmax|vstar|gx|ex|break|lv\.x/i;
 
-export function CardModal({ card, owned, location, onClose, onToggle, onNav, dupes, onDupes, readOnly, ownerName, mine }: Props) {
+export function CardModal(props: Props) {
+  const { card, owned, location, onClose, onToggle, onNav, dupes, onDupes, readOnly, ownerName, mine, price, priceUpdated } = props;
   const [largeOk, setLargeOk] = useState(false);
   const [largeFailed, setLargeFailed] = useState(false);
   const [smallFailed, setSmallFailed] = useState(false);
@@ -129,6 +134,7 @@ export function CardModal({ card, owned, location, onClose, onToggle, onNav, dup
             <span className="where-label">Ubicación en el binder</span>
             <span className="where-value">{location}</span>
           </div>
+          {price && (price.usd || price.eur) && <PriceBox price={price} updated={priceUpdated} dupes={readOnly ? 0 : dupes} />}
           {readOnly ? (
             <>
               <div className={`status ${owned ? 'yes' : 'no'}`}>
@@ -186,6 +192,43 @@ export function CardModal({ card, owned, location, onClose, onToggle, onNav, dup
           <p className="modal-hint muted small">← → para recorrer · Esc para cerrar</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PriceBox({ price, updated, dupes }: { price: PriceEntry; updated?: string; dupes: number }) {
+  const url = tcgplayerUrl(price);
+  const usd = price.usd;
+  const details = [
+    usd && price.low ? `bajo ${fmtUsd(price.low)}` : '',
+    usd && price.high ? `alto ${fmtUsd(price.high)}` : '',
+    usd && price.eur ? `Cardmarket ${fmtEur(price.eur)}` : '',
+  ].filter(Boolean);
+  return (
+    <div className="price-box">
+      <div className="price-top">
+        <span className="where-label">{usd ? 'Precio de mercado · TCGplayer' : 'Precio de mercado · Cardmarket (tendencia)'}</span>
+        {url && (
+          <a href={url} target="_blank" rel="noopener noreferrer" className="price-link">
+            Ver en TCGplayer ↗
+          </a>
+        )}
+      </div>
+      <span className="price-main">
+        {usd ? fmtUsd(usd) : fmtEur(price.eur!)}
+        {usd && dupes > 0 && (
+          <small className="muted">
+            {' '}
+            · {dupes === 1 ? 'tu repetida' : `tus ${dupes} repetidas`}: {fmtUsd(usd * dupes)}
+          </small>
+        )}
+      </span>
+      {(details.length > 0 || updated) && (
+        <span className="muted small">
+          {details.join(' · ')}
+          {updated ? `${details.length ? ' · ' : ''}act. ${updated}` : ''}
+        </span>
+      )}
     </div>
   );
 }

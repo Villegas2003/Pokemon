@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Card } from '../types';
+import type { Card, PriceData } from '../types';
 import { communityPost, dupeCount, shareUrl, type Dupes } from '../lib/share';
 import { renderCardsImage } from '../lib/shareImage';
 import { IconClose, IconCopy, IconDownload, IconEye, IconImage, IconLink, IconShare } from './Icons';
@@ -8,6 +8,7 @@ interface Props {
   cards: Card[];
   owned: Set<string>;
   dupes: Dupes;
+  prices: PriceData | null;
   name: string;
   onName: (name: string) => void;
   onCopy: (text: string, message: string) => void;
@@ -28,8 +29,8 @@ async function nativeShare(data: ShareData) {
   }
 }
 
-export function ShareDialog({ cards, owned, dupes, name, onName, onCopy, notify, onClose }: Props) {
-  const [inc, setInc] = useState({ missing: true, dupes: true, link: true });
+export function ShareDialog({ cards, owned, dupes, prices, name, onName, onCopy, notify, onClose }: Props) {
+  const [inc, setInc] = useState({ missing: true, dupes: true, link: true, prices: false });
   const [img, setImg] = useState<Img | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -45,9 +46,10 @@ export function ShareDialog({ cards, owned, dupes, name, onName, onCopy, notify,
         dupes,
         name,
         link: inc.link ? link : undefined,
-        include: { missing: inc.missing, dupes: inc.dupes },
+        include: { missing: inc.missing, dupes: inc.dupes, prices: inc.prices },
+        prices,
       }),
-    [cards, owned, dupes, name, link, inc],
+    [cards, owned, dupes, name, link, inc, prices],
   );
 
   useEffect(() => {
@@ -172,6 +174,12 @@ export function ShareDialog({ cards, owned, dupes, name, onName, onCopy, notify,
             <label>
               <input type="checkbox" checked={inc.link} onChange={(e) => setInc({ ...inc, link: e.target.checked })} /> Link del binder
             </label>
+            {prices && (
+              <label>
+                <input type="checkbox" checked={inc.prices} onChange={(e) => setInc({ ...inc, prices: e.target.checked })} /> Precios en
+                repetidas
+              </label>
+            )}
           </div>
           <textarea className="text-input post" readOnly value={post} rows={9} aria-label="Publicación" />
           <div className="row">

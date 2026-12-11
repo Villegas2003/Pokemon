@@ -25,3 +25,22 @@ export interface Card {
   /** Id en la API de origen (me55-23, 30th-c-001…). */
   sourceId?: string;
 }
+
+/** Precio de mercado de una carta (public/prices.json, generado por scripts/build-prices.ts). */
+export interface PriceEntry {
+  /** TCGplayer market price (USD). */
+  usd?: number;
+  low?: number;
+  high?: number;
+  /** Variante de TCGplayer usada (holofoil, normal…). */
+  variant?: string;
+  /** Producto en TCGplayer, para el link. */
+  tcgplayerId?: number;
+  /** Cardmarket: tendencia (EUR), respaldo para cartas sin precio en TCGplayer. */
+  eur?: number;
+}
+export interface PriceData {
+  updated: string;
+  source: string;
+  cards: Record<string, PriceEntry>;
+}

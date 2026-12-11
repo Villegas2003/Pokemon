@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Todos los días: vuelve a publicar con los precios de mercado del día (TCGdex actualiza ~12:30 UTC).
+  schedule:
+    - cron: '47 13 * * *'
 
 permissions:
   contents: read
@@ -24,6 +27,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Actualizar precios de mercado
+        run: npm run prices || echo "::warning::No se pudieron actualizar los precios; se publica public/prices.json del repo"
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -24,6 +24,7 @@ import {
 import { usePersisted, useMediaQuery } from './lib/hooks';
 import { gridOf, pageLabel, POCKET_OPTIONS, SECTIONS, type PocketOption } from './lib/labels';
 import { dupeCount, readShareHash, type Dupes, type SharedBinder } from './lib/share';
+import { usePrices, updatedText } from './lib/prices';
 
 const CARDS = (cardsData as Card[]).slice().sort((a, b) => a.order - b.order);
 const VALID_IDS = new Set(CARDS.map((c) => c.id));
@@ -47,6 +48,8 @@ export default function App() {
   const [dupesRaw, setDupesRaw] = usePersisted<Dupes>('binder30:dupes', {}, isDupes);
   const [dupesPockets, setDupesPockets] = usePersisted<PocketOption>('binder30:dupesPockets', 4, isPocket);
   const [alias, setAlias] = usePersisted<string>('binder30:name', '', isString);
+  const [showPrices, setShowPrices] = usePersisted<boolean>('binder30:showPrices', true, (v): v is boolean => typeof v === 'boolean');
+  const prices = usePrices();
   const [mode, setMode] = useState<Mode>('main');
   const [shared, setShared] = useState<SharedBinder | null>(() => readShareHash());
   const [shareOpen, setShareOpen] = useState(false);
@@ -509,6 +512,8 @@ export default function App() {
             readOnly={readOnly}
             counts={viewDupes}
             ownerName={shared?.name || (readOnly ? 'otra persona' : undefined)}
+            prices={prices}
+            showPrices={showPrices}
           />
         )}
       </main>
@@ -565,6 +570,8 @@ export default function App() {
           readOnly={readOnly}
           ownerName={shared?.name}
           mine={readOnly ? { owned: owned.has(zoomCard.id), dupes: myDupes[zoomCard.id] ?? 0 } : undefined}
+          price={prices?.cards[zoomCard.id]}
+          priceUpdated={updatedText(prices)}
         />
       )}
 
@@ -576,6 +583,9 @@ export default function App() {
           readOnly={readOnly}
           ownerName={shared?.name}
           mine={readOnly ? { owned, dupes: myDupes } : undefined}
+          prices={prices}
+          showPrices={showPrices}
+          onShowPrices={setShowPrices}
           onShare={
             readOnly
               ? undefined
@@ -606,6 +616,7 @@ export default function App() {
           cards={CARDS}
           owned={owned}
           dupes={myDupes}
+          prices={prices}
           name={alias}
           onName={setAlias}
           onCopy={copy}

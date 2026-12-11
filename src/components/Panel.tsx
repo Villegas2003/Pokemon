@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import type { Card, Section } from '../types';
+import type { Card, PriceData, Section } from '../types';
+import { fmtUsd, priceText, sumUsd, updatedText } from '../lib/prices';
 import { IconClose, IconCopy, IconDownload, IconShare, IconSwap, IconTrash, IconUpload } from './Icons';
 import type { Dupes } from '../lib/share';
 import { POCKET_OPTIONS, SECTION_HINT, SECTION_LABEL, SECTIONS, type PocketOption } from '../lib/labels';
@@ -27,6 +28,9 @@ interface Props {
   ownerName?: string;
   /** En sólo lectura: tu propia colección, para ver cambios posibles. */
   mine?: { owned: Set<string>; dupes: Dupes };
+  prices: PriceData | null;
+  showPrices: boolean;
+  onShowPrices: (v: boolean) => void;
 }
 
 export function missingText(cards: Card[], owned: Set<string>) {
@@ -55,6 +59,15 @@ export function Panel(p: Props) {
   const canGive = p.mine ? p.cards.filter((c) => (p.dupes[c.id] ?? 0) > 0 && !p.mine!.owned.has(c.id)) : [];
   const canGet = p.mine ? p.cards.filter((c) => (p.mine!.dupes[c.id] ?? 0) > 0 && !p.owned.has(c.id)) : [];
   const who = p.ownerName || 'esta persona';
+  // Valor de mercado (TCGplayer, USD)
+  const ids = p.cards.map((c) => c.id);
+  const vOwned = sumUsd(ids.filter((id) => p.owned.has(id)), p.prices);
+  const vMissing = sumUsd(ids.filter((id) => !p.owned.has(id)), p.prices);
+  const vDupes = sumUsd(extra.map((c) => c.id), p.prices, (id) => p.dupes[id] ?? 0);
+  const vAll = sumUsd(ids, p.prices);
+  const top = p.prices
+    ? [...p.cards].filter((c) => p.prices!.cards[c.id]?.usd).sort((a, b) => p.prices!.cards[b.id].usd! - p.prices!.cards[a.id].usd!).slice(0, 10)
+    : [];
 
   const prefetchAll = async () => {
     const urls = p.cards.flatMap((c) => (c.imageSmall ? [c.imageSmall] : []));
@@ -116,6 +129,59 @@ export function Panel(p: Props) {
             <Bar key={s} label={SECTION_LABEL[s]} hint={SECTION_HINT[s]} owned={p.stats[s].owned} total={p.stats[s].total} />
           ))}
         </section>
+
+        {p.prices && (
+          <section className="panel-sec">
+            <div className="sec-title">
+              <h3>Valor de mercado</h3>
+              <small className="muted">TCGplayer · {updatedText(p.prices)}</small>
+            </div>
+            <div className="value-grid">
+              <div className="value-card main">
+                <span>{p.readOnly ? 'Su colección' : 'Tu colección'}</span>
+                <b>{fmtUsd(vOwned.total)}</b>
+                <small className="muted">{vOwned.priced} cartas</small>
+              </div>
+              <div className="value-card">
+                <span>{p.readOnly ? 'Le falta' : 'Te falta'}</span>
+                <b>{fmtUsd(vMissing.total)}</b>
+                <small className="muted">{vMissing.priced} cartas</small>
+              </div>
+              <div className="value-card">
+                <span>Repetidas</span>
+                <b>{fmtUsd(vDupes.total)}</b>
+                <small className="muted">
+                  {copies} {copies === 1 ? 'copia' : 'copias'}
+                </small>
+              </div>
+              <div className="value-card">
+                <span>Set completo</span>
+                <b>{fmtUsd(vAll.total)}</b>
+                <small className="muted">{vAll.priced} cartas</small>
+              </div>
+            </div>
+            <details className="missing-group">
+              <summary>Las más caras</summary>
+              <ul>
+                {top.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => p.onJump(c)} title="Ir a la página">
+                      <span className={`r-own${p.owned.has(c.id) ? ' yes' : ''}`}>{p.owned.has(c.id) ? '✓' : '·'}</span>
+                      <span className="r-num">{c.printedNumber}</span> {c.name}
+                      <b className="qty">{priceText(p.prices!.cards[c.id])}</b>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+            {vAll.unpriced > 0 && (
+              <p className="muted small">
+                {vAll.unpriced} cartas no figuran en TCGplayer (las energías y algunas secretas): no suman al total y en la carta se
+                muestra su precio de Cardmarket en euros.
+              </p>
+            )}
+          </section>
+        )}
 
         <section className="panel-sec">
           <div className="sec-title">
@@ -201,6 +267,17 @@ export function Panel(p: Props) {
             </div>
           </div>
           <div className="field">
+            <span>Precios en el binder</span>
+            <div className="seg">
+              <button type="button" className={p.showPrices ? 'on' : ''} onClick={() => p.onShowPrices(true)}>
+                Mostrar
+              </button>
+              <button type="button" className={!p.showPrices ? 'on' : ''} onClick={() => p.onShowPrices(false)}>
+                Ocultar
+              </button>
+            </div>
+          </div>
+          <div className="field">
             <span>Imágenes sin conexión</span>
             <button type="button" className="btn small" onClick={prefetchAll} disabled={!!prefetch && prefetch.done < prefetch.total}>
               {prefetch
@@ -242,7 +319,8 @@ export function Panel(p: Props) {
         </section>}
 
         <footer className="panel-foot muted small">
-          Imágenes: Pokémon TCG API y TCGdex (images.scrydex.com). Atajos: ←/→ páginas · Ctrl+Z deshacer · Esc cerrar.
+          Imágenes: Pokémon TCG API y TCGdex (images.scrydex.com). Precios: TCGplayer (market price, USD) y Cardmarket (EUR)
+          vía TCGdex, actualizados una vez por día; son orientativos. Atajos: ←/→ páginas · Ctrl+Z deshacer · Esc cerrar.
         </footer>
       </aside>
     </div>

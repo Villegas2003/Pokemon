@@ -26,11 +26,13 @@ interface PocketProps {
   countLabel?: string;
   /** "toggle": el click marca/desmarca · "open": el click abre la carta (sólo lectura / repetidas). */
   clickMode?: 'toggle' | 'open';
+  /** Etiqueta de precio (p. ej. "$15"). */
+  priceLabel?: string;
 }
 
 const LONG_PRESS_MS = 450;
 
-export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, onZoom, countLabel, clickMode = 'toggle' }: PocketProps) {
+export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, onZoom, countLabel, clickMode = 'toggle', priceLabel }: PocketProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -126,6 +128,11 @@ export const Pocket = memo(function Pocket({ card, owned, highlight, onToggle, o
       {owned && clickMode === 'toggle' && (
         <span className="check" aria-hidden>
           <IconCheck />
+        </span>
+      )}
+      {priceLabel && (
+        <span className="price-tag" aria-hidden>
+          {priceLabel}
         </span>
       )}
       {countLabel && (
