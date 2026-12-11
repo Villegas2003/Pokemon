@@ -2229,6 +2229,28 @@ button {
 .show-sm {
   display: none;
 }
+.hint-bar {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.hint-bar > svg,
+:root[data-theme='dark'] .hint-bar > svg {
+  color: var(--accent-2);
+}
+.viewer-text.wrap {
+  white-space: normal;
+  line-height: 1.35;
+}
+.share-warn {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-2) 40%, transparent);
+}
+.share-warn code {
+  font-weight: 700;
+}
 .viewer-text {
   flex: 1;
   min-width: 0;

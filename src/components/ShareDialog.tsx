@@ -138,7 +138,12 @@ export function ShareDialog({ cards, owned, dupes, prices, name, onName, onCopy,
           </h3>
           <p className="muted small">
             Quien lo abra ve tu binder tal cual, con tus faltantes y repetidas, en modo sólo lectura (no toca su propio progreso) y
-            puede compararlo con el suyo. El link es una foto de este momento: si marcás cartas nuevas, copiá el link otra vez.
+            puede compararlo con el suyo. También sirve para pasar tu colección al celular: abrilo ahí y tocá <b>Guardar</b>. El link es
+            una foto de este momento: si marcás cartas nuevas, copiá el link otra vez.
+          </p>
+          <p className="share-warn small">
+            Mandá <b>este</b> link, no la dirección de la barra del navegador: tu colección viaja dentro del link (la parte después de{' '}
+            <code>#</code>).
           </p>
           <input className="text-input mono" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
           <div className="row">

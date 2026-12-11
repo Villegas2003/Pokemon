@@ -8,6 +8,9 @@ import { SearchBox } from './components/SearchBox';
 import { ShareDialog } from './components/ShareDialog';
 import {
   IconBook,
+  IconClose,
+  IconDownload,
+  IconLink,
   IconChart,
   IconEye,
   IconGrid,
@@ -80,6 +83,25 @@ export default function App() {
     setShared(null);
     setMode('main');
   }, []);
+  /** Copia el binder del link a este dispositivo (p. ej. para pasar tu colección de la compu al celular). */
+  const saveShared = () => {
+    if (!shared) return;
+    const ids = new Set([...shared.owned].filter((id) => VALID_IDS.has(id)));
+    const d = cleanDupes(shared.dupes);
+    const msg =
+      owned.size || dupeCount(myDupes)
+        ? `¿Reemplazar lo guardado en este dispositivo (${owned.size} cartas, ${dupeCount(myDupes)} repetidas) por este binder (${ids.size} cartas, ${dupeCount(d)} repetidas)?\nLas cartas marcadas se pueden deshacer con ↶.`
+        : `¿Guardar este binder (${ids.size} cartas, ${dupeCount(d)} repetidas) como tu colección en este dispositivo?\nDespués podés seguir marcando desde acá.`;
+    if (!window.confirm(msg)) return;
+    applyChanges(new Map(CARDS.map((c) => [c.id, ids.has(c.id)])));
+    setDupesRaw(d);
+    if (shared.name) setAlias(shared.name);
+    exitShared();
+    notify(`Guardado en este dispositivo: ${ids.size} cartas`);
+  };
+  const [hintClosed, setHintClosed] = useState(false);
+  const showEmptyHint = !shared && !hintClosed && owned.size === 0 && dupeCount(myDupes) === 0;
+
   useEffect(() => {
     document.title = shared ? `Binder de ${shared.name || 'otra persona'} · 30th Celebration` : 'Binder 30th Celebration';
   }, [shared]);
@@ -468,8 +490,24 @@ export default function App() {
             <button type="button" className="btn small" onClick={() => setPanelOpen(true)}>
               <IconSwap width={16} height={16} /> <span className="hide-sm">Cambios posibles</span>
             </button>
+            <button type="button" className="btn small" onClick={saveShared} title="Usar este binder como tu colección en este dispositivo">
+              <IconDownload width={16} height={16} /> Guardar<span className="hide-sm"> en este dispositivo</span>
+            </button>
             <button type="button" className="btn small accent" onClick={exitShared}>
-              Volver a mi binder
+              <span className="hide-sm">Volver a mi binder</span>
+              <span className="show-sm">Salir</span>
+            </button>
+          </div>
+        )}
+        {showEmptyHint && (
+          <div className="viewer-bar hint-bar">
+            <IconLink width={18} height={18} />
+            <span className="viewer-text wrap">
+              <b>¿Tu colección está en otro dispositivo?</b> Allá tocá <b>Compartir → Copiar link</b>, abrí ese link acá y tocá{' '}
+              <b>Guardar</b>.
+            </span>
+            <button type="button" className="icon-btn" onClick={() => setHintClosed(true)} aria-label="Cerrar aviso">
+              <IconClose width={16} height={16} />
             </button>
           </div>
         )}

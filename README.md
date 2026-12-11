@@ -89,6 +89,8 @@ Lo que sí queda privado es tu progreso: vive en el `localStorage` de tu navegad
 
 ## Cómo funciona el link para compartir
 
+**Pasar tu colección a otro dispositivo:** en la compu tocá Compartir → Copiar link, abrilo en el celular y tocá **Guardar**: queda como tu colección ahí. Ojo: hay que mandar ese link, no la dirección de la barra del navegador (los datos van después del `#`).
+
 No hay servidor: tu colección y tus repetidas viajan codificadas en el `#` del link
 (`…/Pokemon/#b=AQDY…&n=TuAlias`). Quien lo abre ve tu binder en **sólo lectura**: no toca su propio progreso,
 puede ver tus repetidas y en **Cambios posibles** ve qué le podés dar y qué te puede dar según su colección.
