@@ -26,7 +26,10 @@ const eurFmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EU
 const intFmt = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 const decFmt = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const usd0Fmt = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 export const fmtUsd = (v: number) => usdFmt.format(v);
+/** Sin centavos (para montos grandes en la tapa). */
+export const fmtUsd0 = (v: number) => (v >= 100 ? usd0Fmt.format(v) : usdFmt.format(v));
 export const fmtEur = (v: number) => eurFmt.format(v);
 
 /** Precio principal de una carta: TCGplayer en USD, o Cardmarket en EUR si no hay. */

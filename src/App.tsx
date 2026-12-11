@@ -24,7 +24,7 @@ import {
 import { usePersisted, useMediaQuery } from './lib/hooks';
 import { gridOf, pageLabel, POCKET_OPTIONS, SECTIONS, type PocketOption } from './lib/labels';
 import { dupeCount, readShareHash, type Dupes, type SharedBinder } from './lib/share';
-import { usePrices, updatedText } from './lib/prices';
+import { fmtUsd, sumUsd, usePrices, updatedText } from './lib/prices';
 
 const CARDS = (cardsData as Card[]).slice().sort((a, b) => a.order - b.order);
 const VALID_IDS = new Set(CARDS.map((c) => c.id));
@@ -271,6 +271,16 @@ export default function App() {
     return s;
   }, [viewOwned]);
   const totalOwned = viewOwned.size;
+  // Valor de mercado (TCGplayer, USD) de lo que tenés, de las repetidas y del set.
+  const value = useMemo(() => {
+    if (!prices) return null;
+    const ids = CARDS.map((c) => c.id);
+    return {
+      owned: sumUsd(ids.filter((id) => viewOwned.has(id)), prices).total,
+      dupes: sumUsd(Object.keys(viewDupes), prices, (id) => viewDupes[id] ?? 0).total,
+      total: sumUsd(ids, prices).total,
+    };
+  }, [prices, viewOwned, viewDupes]);
   const pct = Math.round((totalOwned / CARDS.length) * 1000) / 10;
 
   // ---- respaldo ----
@@ -427,7 +437,12 @@ export default function App() {
               <IconShare />
             </button>
           )}
-          <button type="button" className="progress-btn" onClick={() => setPanelOpen(true)} title="Progreso, faltantes y respaldo">
+          <button
+            type="button"
+            className="progress-btn"
+            onClick={() => setPanelOpen(true)}
+            title={`Progreso, faltantes y respaldo${value ? ` · valor de mercado ${fmtUsd(value.owned)}` : ''}`}
+          >
             <span className="mini-ring" style={{ ['--p' as string]: (totalOwned / CARDS.length) * 100 }} aria-hidden />
             <span className="progress-btn-text">
               <b>{pct}%</b>
@@ -514,6 +529,7 @@ export default function App() {
             ownerName={shared?.name || (readOnly ? 'otra persona' : undefined)}
             prices={prices}
             showPrices={showPrices}
+            value={value ? { owned: mode === 'dupes' ? value.dupes : value.owned, total: value.total } : null}
           />
         )}
       </main>

@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Card, PriceData, Section } from '../types';
-import { priceTag } from '../lib/prices';
+import { fmtUsd, fmtUsd0, priceTag } from '../lib/prices';
 import { gridOf, pageLabel, SECTION_LABEL, SECTIONS, type PocketOption } from '../lib/labels';
 import { useElementSize, useMediaQuery } from '../lib/hooks';
 import { Pocket } from './Pocket';
@@ -50,6 +50,8 @@ interface Props {
   /** Precios de mercado (null mientras cargan o si no hay). */
   prices?: PriceData | null;
   showPrices?: boolean;
+  /** Valor de mercado (USD, TCGplayer): de lo que tenés (o de las repetidas) y del set completo. */
+  value?: { owned: number; total: number } | null;
 }
 
 type Side = 'left' | 'right' | 'single';
@@ -242,6 +244,7 @@ export const Binder = forwardRef<BinderHandle, Props>(function Binder(props, ref
                   variant={variant}
                   ownerName={props.ownerName}
                   copies={pages.flat().reduce((a, c) => a + (counts[c.id] ?? 0), 0)}
+                  value={props.value}
                   onOpen={() => goTo(1)}
                 />
               ) : (
@@ -396,10 +399,11 @@ interface CoverProps {
   variant: 'main' | 'dupes';
   ownerName?: string;
   copies: number;
+  value?: { owned: number; total: number } | null;
   onOpen: () => void;
 }
 
-function ClosedCover({ double, totalOwned, total, variant, ownerName, copies, onOpen }: CoverProps) {
+function ClosedCover({ double, totalOwned, total, variant, ownerName, copies, value, onOpen }: CoverProps) {
   const pct = total ? Math.round((totalOwned / total) * 100) : 0;
   if (variant === 'dupes') {
     return (
@@ -419,6 +423,11 @@ function ClosedCover({ double, totalOwned, total, variant, ownerName, copies, on
             <span className="cover-sub">
               {total} {total === 1 ? 'carta' : 'cartas'} · {copies} {copies === 1 ? 'copia' : 'copias'}
             </span>
+            {value && value.owned > 0 && (
+              <span className="cover-value">
+                Valor de mercado <b>{fmtUsd0(value.owned)}</b>
+              </span>
+            )}
             <span className="cover-open">
               Abrir <IconChevronRight width={16} height={16} />
             </span>
@@ -450,6 +459,12 @@ function ClosedCover({ double, totalOwned, total, variant, ownerName, copies, on
             </span>
             {totalOwned} / {total} · {pct}%
           </span>
+          {value && (
+            <span className="cover-value">
+              Valor de mercado <b>{fmtUsd0(value.owned)}</b>
+              <span> de {fmtUsd0(value.total)}</span>
+            </span>
+          )}
           <span className="cover-open">
             Abrir binder <IconChevronRight width={16} height={16} />
           </span>
@@ -459,7 +474,7 @@ function ClosedCover({ double, totalOwned, total, variant, ownerName, copies, on
   );
 }
 
-function InsideCover({ sectionStats, totalOwned, total, ownerName, readOnly }: Props) {
+function InsideCover({ sectionStats, totalOwned, total, ownerName, readOnly, value }: Props) {
   const pct = total ? Math.round((totalOwned / total) * 100) : 0;
   return (
     <section className="page lining left" aria-label="Interior de la tapa">
@@ -476,6 +491,13 @@ function InsideCover({ sectionStats, totalOwned, total, ownerName, readOnly }: P
             </small>
           </span>
         </div>
+        {value && (
+          <div className="insert-value">
+            <span>Valor de mercado · TCGplayer</span>
+            <b>{fmtUsd(value.owned)}</b>
+            <small>de {fmtUsd(value.total)} del set completo</small>
+          </div>
+        )}
         <ul className="insert-stats">
           {SECTIONS.map((s) => {
             const st = sectionStats[s];
@@ -527,7 +549,7 @@ function BackInside(p: { total: number; totalOwned: number; variant: 'main' | 'd
 }
 
 /** Interior de tapa del mini binder: resumen de repetidas por sección. */
-function DupesInside({ pages, counts, readOnly, ownerName }: Props) {
+function DupesInside({ pages, counts, readOnly, ownerName, value }: Props) {
   const cards = pages.flat();
   const c = counts ?? EMPTY_COUNTS;
   const copies = cards.reduce((a, x) => a + (c[x.id] ?? 0), 0);
@@ -544,6 +566,12 @@ function DupesInside({ pages, counts, readOnly, ownerName }: Props) {
             {copies === 1 ? 'copia' : 'copias'} de {cards.length} {cards.length === 1 ? 'carta' : 'cartas'}
           </span>
         </div>
+        {value && value.owned > 0 && (
+          <div className="insert-value">
+            <span>Valor de mercado · TCGplayer</span>
+            <b>{fmtUsd(value.owned)}</b>
+          </div>
+        )}
         <ul className="insert-stats">
           {SECTIONS.map((s) => {
             const list = cards.filter((x) => x.section === s);
